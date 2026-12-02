@@ -20,5 +20,5 @@ test('the bridge accepts only a supported Vn and binds completion to that Vn',()
  assert.match(bridge,/isVersionedPlan\(selectedSession\?\.planVersion\)/);
  assert.match(bridge,/result\.planVersion!==selectedSession\.planVersion/);
  assert.match(bridge,/V'\+r\.planVersion\+'_SYNC_COMPLETED/);
- assert.match(bridge,/V'\+selected\.planVersion/);
+ assert.match(bridge,/APPROVED_V'\+r\.planVersion/);
 });
