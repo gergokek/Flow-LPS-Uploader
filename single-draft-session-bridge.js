@@ -149,7 +149,7 @@ export function attachSingleDraftSessionBridge({win=window,
      isVersionedPlan(selectedSession?.planVersion)&&v3Approved&&approved){
    const x=event.data,requestId=x.requestId;
    if(!uuid(requestId)||pilotSeen.has(requestId)||
-      !['inspect','begin','ahead','result','finish','v4-ready'].includes(x.action)||
+      !['inspect','begin','ahead','result','finish','v4-ready','next-ready'].includes(x.action)||
       x.expectedSessionId!==selectedSession.sessionId||
       x.expectedRevision!==selectedSession.revision||
       x.expectedDraftSha256!==selectedSession.sha256||
@@ -172,7 +172,7 @@ export function attachSingleDraftSessionBridge({win=window,
    }catch(error){
     emit('versioned-sync-failed',{requestId,action:x.action,
      message:String(error?.message||error).slice(0,350)});
-    if(!['inspect','v4-ready'].includes(x.action))blocked=true;
+    if(!['inspect','v4-ready','next-ready'].includes(x.action))blocked=true;
     onStatus('vn-sync-failed');
    }finally{working=false;}
    return;
