@@ -561,6 +561,11 @@ export function createSingleDraftSessionStore({boardId,driveId,
   check,now,randomUUID});
  const v3=versionedStores.forVersion(3);
  const nextVersion=v3.draft,v3Approval=v3.approval,v3Sync=v3.sync;
+ const versionedDraftForVersion=version=>{
+  if(!Number.isSafeInteger(version)||version<3||version>9999)
+   throw Error('Nem tamogatott projektverzio.');
+  return versionedStores.forVersion(version).draft;
+ };
  // Existing V3 discovery remains unchanged during the staged integration.
  const v3Graph=graphForVersion(3);
  async function inspectVersionedPlanningState(args={}){
@@ -618,13 +623,14 @@ export function createSingleDraftSessionStore({boardId,driveId,
  // The UI must not expose execute() until both confirmation screens and the
  // Monday board readback handoff have independent end-to-end coverage.
  const planningActions=createPlanningActionGate({
-  inspectCurrent:args=>inspectPlanningState(args),
-  storeForVersion:async version=>version===3?nextVersion:null,
+  inspectCurrent:args=>inspectVersionedPlanningState(args),
+  storeForVersion:async version=>versionedDraftForVersion(version),
   check,now:()=>now().getTime()
  });
  return Object.freeze({start,resume,append,readV0,reviewApproval,approve,
   inspectApprovedSync,prepareApprovedSync,
   inspectV1Pilot:pilot.inspect,writeV1PilotAhead:pilot.writeAhead,
   saveV1PilotResult:pilot.saveResult,fullSync:full,nextSession,v2Flow,nextVersion,
-  v3Approval,v3Sync,inspectPlanningState,inspectVersionedPlanningState,planningActions});
+  v3Approval,v3Sync,inspectPlanningState,inspectVersionedPlanningState,
+  versionedDraftForVersion,planningActions});
 }
