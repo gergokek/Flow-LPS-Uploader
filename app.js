@@ -611,20 +611,21 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   if(!current()||payload.mondayConfirmed!==true)
    throw Error('A Monday tervinditasi jovahagyasa vagy kapcsolata hianyzik.');
   const args={...payload,createdBy,editorId:payload.editorId};
-  if(!testUi)throw Error('A V3 tervinditas csak a TEST Uploaderben lehetseges.');
+  if(!testUi)throw Error('A tervinditas csak a TEST Uploaderben lehetseges.');
   if(request.action==='planning-consent'){
    planningStartPermit.clear();
-   approvedV1SyncOutput.textContent='V3.0: az inditas forrasanak ellenorzese (0 iras).';
+   approvedV1SyncOutput.textContent='V'+payload.expectedPlanVersion+'.0: az inditas forrasanak ellenorzese (0 iras).';
    try{
     const state=await store.planningActions.inspect(args);
     if(!current()||state.action!=='START_NEXT'||state.boardMatches!==true||
-      state.planVersion!==3||
+      state.planVersion!==payload.expectedPlanVersion||
+      !Number.isSafeInteger(state.planVersion)||state.planVersion<3||state.planVersion>9999||
       state.predecessorCompletionSha256!==payload.expectedPredecessorSha256||
       state.verifiedVersionCount!==state.planVersion-1)
-     throw Error('Nem teljes vagy megvaltozott a V2 utani projektallapot.');
+     throw Error('Nem teljes vagy megvaltozott a megelőző verzio utani projektallapot.');
     if(!planningStartConsentHost)
      throw Error('A kulon Uploader-jovahagyas felulete nem erheto el.');
-    approvedV1SyncOutput.textContent='V3.0: kulon Uploader-jovahagyas szukseges. SharePoint-iras meg nem indult.';
+    approvedV1SyncOutput.textContent='V'+state.planVersion+'.0: kulon Uploader-jovahagyas szukseges. SharePoint-iras meg nem indult.';
     const confirmed=await requestPlanningStartConsent({
      host:planningStartConsentHost,state,isCurrent:current});
     const permit=planningStartPermit.issue({state,args,confirmed,isCurrent:current});
@@ -644,13 +645,13 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   }
   const state=authorization.state;
   const phaseMessage={
-   WAITING_FOR_UPLOADER_CONFIRMATION:'V3.0: az egyszeri ketoldali engedely ellenorzese. SharePoint-iras meg nem indult.',
-   UPLOADER_CONFIRMED:'V3.0: mindket jovahagyas megerositve. Uj tervinditasi ellenorzes kovetkezik.',
-   CREATING_OR_VERIFYING_SHAREPOINT:'V3.0: SharePoint V3 mappak es munkamenetfajlok letrehozasa / ellenorzese folyamatban. Az Uploader es Monday ablakot tartsd nyitva.',
-   READBACK_OF_V3_RECEIPTS:'V3.0: SharePoint fajlok letrehozasi valasza megerkezett; teljes DRAFT es SHA/eTag visszaellenorzes.',
-   ACTIVATING_MONDAY_EDITOR:'V3.0: SharePoint DRAFT visszaellenorizve, atadas a Monday szerkesztonek.',
-   ACTIVE_V3:'ACTIVE V3.0: a DRAFT hitelesitve es a Mondaynek atadva. Monday-iras: 0.',
-   CANCELLED:'V3.0 inditas megszakitva a SharePoint letrehozasa elott.'
+   WAITING_FOR_UPLOADER_CONFIRMATION:'V'+state.planVersion+'.0: az egyszeri ketoldali engedely ellenorzese. SharePoint-iras meg nem indult.',
+   UPLOADER_CONFIRMED:'V'+state.planVersion+'.0: mindket jovahagyas megerositve. Uj tervinditasi ellenorzes kovetkezik.',
+   CREATING_OR_VERIFYING_SHAREPOINT:'V'+state.planVersion+'.0: SharePoint mappak es munkamenetfajlok letrehozasa / ellenorzese folyamatban. Az Uploader es Monday ablakot tartsd nyitva.',
+   READBACK_OF_V3_RECEIPTS:'V'+state.planVersion+'.0: SharePoint fajlok letrehozasi valasza megerkezett; teljes DRAFT es SHA/eTag visszaellenorzes.',
+   ACTIVATING_MONDAY_EDITOR:'V'+state.planVersion+'.0: SharePoint DRAFT visszaellenorizve, atadas a Monday szerkesztonek.',
+   ACTIVE_V3:'ACTIVE V'+state.planVersion+'.0: a DRAFT hitelesitve es a Mondaynek atadva. Monday-iras: 0.',
+   CANCELLED:'V'+state.planVersion+'.0 inditas megszakitva a SharePoint letrehozasa elott.'
   };
   let failedStage=null;
   let selected;
@@ -665,8 +666,9 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
     select:run=>verifiedVersionedSelection(run.report),
     attach:async verified=>{
      if(!current()||verified.planVersion!==state.planVersion)
-      throw Error('A V3 DRAFT atadas kapcsolata megvaltozott.');
-     installV2EditorQueue({append:work=>store.nextVersion.append({...work,
+      throw Error('A Vn DRAFT atadas kapcsolata megvaltozott.');
+     const versionStore=store.versionedDraftForVersion(verified.planVersion);
+     installV2EditorQueue({append:work=>versionStore.append({...work,
       createdBy,editorId:payload.editorId})},verified);
     },
     onPhase:(phase,details)=>{
@@ -684,7 +686,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
    // The planning gate deliberately cannot automatically retry a create.
    // Keep the failed stage visible in Uploader, and return the error to Monday.
    if(!failedStage)approvedV1SyncOutput.textContent=
-    'A V3 inditas nem sikerult: '+String(error?.message||error).slice(0,350);
+    'A V'+state.planVersion+' inditas nem sikerult: '+String(error?.message||error).slice(0,350);
    throw error;
   }
   approvedV1SyncOutput.textContent='ACTIVE '+selected.versionLabel+
@@ -703,9 +705,13 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   if(!current()||singleSession||singleSessionQueue)
    throw Error('Mar van kivalasztott DRAFT vagy elavult a kapcsolat.');
   const state=await store.planningActions.inspect(args);
-  if(!current()||state.action!=='RESUME_DRAFT'||state.planVersion!==3)
-   throw Error('Nincs igazolt, folytathato V3 DRAFT.');
-  const report=await store.nextVersion.inspect(args);
+  if(!current()||state.action!=='RESUME_DRAFT'||
+     state.planVersion!==payload.expectedPlanVersion||
+     !Number.isSafeInteger(state.planVersion)||state.planVersion<3||state.planVersion>9999||
+     state.revision!==payload.expectedRevision)
+   throw Error('Nincs igazolt, folytathato Vn DRAFT.');
+  const versionStore=store.versionedDraftForVersion(state.planVersion);
+  const report=await versionStore.inspect(args);
   if(!current())throw Error('A SharePoint kapcsolat megvaltozott.');
   const selected=await verifiedVersionedSelection(report);
   if(selected.planVersion!==state.planVersion||selected.revision!==state.revision)
@@ -714,7 +720,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   if(!current()||checked.action!==state.action||checked.planVersion!==state.planVersion||
      checked.revision!==state.revision)
    throw Error('A V3 munkamenet a megnyitas kozben megvaltozott.');
-  const bound={append:work=>store.nextVersion.append({...work,createdBy,
+  const bound={append:work=>versionStore.append({...work,createdBy,
    editorId:payload.editorId})};
   installV2EditorQueue(bound,selected);
   approvedV1SyncOutput.textContent='Igazolt '+selected.versionLabel+
