@@ -1,7 +1,7 @@
 name: Verify isolated single DRAFT TEST session
 on:
   push:
-    branches: [feat/test-single-draft-session]
+    branches: [feat/test-single-draft-session, feat/vx-auto-project-state]
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,4 +23,4 @@ jobs:
       - name: Ensure no deploy step
         run: |
           test -d dist
-          test "$GITHUB_REF_NAME" = 'feat/test-single-draft-session'
+          case "$GITHUB_REF_NAME" in feat/test-single-draft-session|feat/vx-auto-project-state) ;; *) exit 1 ;; esac
