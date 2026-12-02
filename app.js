@@ -519,7 +519,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
    msal.getAllAccounts()[0]?.homeAccountId===createdBy&&
    msal.getAllAccounts()[0]?.tenantId===account.tenantId;
   if(!isCurrent()||!/^\d+$/.test(payload.editorId||''))
-   throw Error('Nincs biztonsagos Approved V3 ujranyitasi kapcsolat.');
+   throw Error('Nincs biztonsagos Approved Vn ujranyitasi kapcsolat.');
   if(!Number.isSafeInteger(payload.expectedPlanVersion)||payload.expectedPlanVersion<3||payload.expectedPlanVersion>9999)
    throw Error('Nincs tamogatott Approved Vn verzio.');
   const approvedSync=store.versionedSyncForVersion(payload.expectedPlanVersion);
@@ -527,11 +527,11 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   const state=reviewed.state,m=state.model;
   if(!isCurrent()||m?.version!==payload.expectedPlanVersion||m.boardId!=='5107075373'||
      !['READY_TO_SYNC','READY_TO_CLOSE','MANUAL_REVIEW_REQUIRED',
-       'V3_SYNC_COMPLETED'].includes(state.status)||
+       'V'+payload.expectedPlanVersion+'_SYNC_COMPLETED'].includes(state.status)||
      !/^[a-f0-9]{64}$/.test(state.approvedSha256||'')||
      !/^[a-f0-9]{64}$/.test(state.approvalReceiptSha256||'')||
      m.draftReceipt?.sha256!==m.sourceDraftSha256)
-   throw Error('A V3 Approved Plan vagy szinkronnaplo nem bizonyitott.');
+   throw Error('A Vn Approved Plan vagy szinkronnaplo nem bizonyitott.');
   const handoff={status:'APPROVED_V'+payload.expectedPlanVersion,boardId:'5107075373',
    planVersion:payload.expectedPlanVersion,sessionId:m.sessionId,revision:m.revision,
    sourceDraftSha256:m.sourceDraftSha256,draft:m.draft,
@@ -541,7 +541,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
    remainingTaskCount:state.remainingTaskCount,
    expectedBoardSha256:state.expectedBoardSha256,
    createdBy:m.createdBy,mondayWrites:0};
-  if(!isCurrent())throw Error('Az Approved V3 ujranyitasa kozben fiokvaltas tortent.');
+  if(!isCurrent())throw Error('Az Approved Vn ujranyitasa kozben fiokvaltas tortent.');
   singleSession={...handoff,receipt:handoff.receipt};
   approvedV1SyncOutput.textContent='Jovahagyott V'+payload.expectedPlanVersion+'.'+m.revision+
    ' terv ujranyitva: '+state.status+'. Ez nem DRAFT szerkesztes. '+
