@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+const bridge=readFileSync(new URL('../single-draft-session-bridge.js',import.meta.url),'utf8');
+const store=readFileSync(new URL('../single-draft-session-storage.js',import.meta.url),'utf8');
+
+test('Approved Vn routes bind to the selected version store and session',()=>{
+ assert.match(store,/versionedApprovalForVersion=version/);
+ assert.match(store,/versionedSyncForVersion=version/);
+ assert.match(app,/versionedApprovalForVersion\(selected\.planVersion\)/);
+ assert.match(app,/versionedSyncForVersion\(selected\.planVersion\)/);
+ assert.match(app,/planning-open-vn-approved/);
+ assert.match(app,/m\?\.version!==payload\.expectedPlanVersion/);
+});
+
+test('the bridge accepts only a supported Vn and binds completion to that Vn',()=>{
+ assert.match(bridge,/const isVersionedPlan=v=>Number\.isSafeInteger\(v\)&&v>=3&&v<=9999/);
+ assert.match(bridge,/isVersionedPlan\(selectedSession\?\.planVersion\)/);
+ assert.match(bridge,/result\.planVersion!==selectedSession\.planVersion/);
+ assert.match(bridge,/V'\+r\.planVersion\+'_SYNC_COMPLETED/);
+ assert.match(bridge,/V'\+selected\.planVersion/);
+});
