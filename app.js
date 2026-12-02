@@ -375,10 +375,11 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
 },onVersionedApproval:async request=>{
  const account=msal.getAllAccounts()[0],createdBy=account?.homeAccountId;
  const store=singleSyncStore,selected=singleSession,
-  queue=singleSessionQueue,opener=window.opener;
- const current=()=>testUi===true&&!!account&&!!store?.v3Approval&&
+  queue=singleSessionQueue,opener=window.opener,
+  approvalStore=Number.isSafeInteger(selected?.planVersion)?store?.versionedApprovalForVersion(selected.planVersion):null;
+ const current=()=>testUi===true&&!!account&&!!approvalStore&&
   store===singleSyncStore&&queue===singleSessionQueue&&
-  selected===singleSession&&selected?.planVersion===3&&
+  selected===singleSession&&Number.isSafeInteger(selected?.planVersion)&&selected.planVersion>=3&&
   selected.sessionId===request.expectedSessionId&&
   selected.revision===request.expectedRevision&&
   selected.receipt?.sha256===request.expectedDraftSha256&&
@@ -389,13 +390,13 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   singleBridge.active&&singleBridge.ready()&&opener&&!opener.closed&&
   window.opener===opener;
  if(!current()||!/^[0-9]+$/.test(request.editorId||''))
-  throw Error('A V3 DRAFT vagy a ket alkalmazas kapcsolata megvaltozott.');
+  throw Error('A Vn DRAFT vagy a ket alkalmazas kapcsolata megvaltozott.');
  const args={...request,editorId:request.editorId,createdBy};
- const report=await store.v3Approval.inspect(args);
+ const report=await approvalStore.inspect(args);
  if(!current()||report.sessionId!==selected.sessionId||
     report.revision!==selected.revision||
     report.sourceDraftSha256!==selected.receipt.sha256)
-  throw Error('V3 munkamenet megvaltozott a teljes forrasellenorzes kozben.');
+  throw Error('A Vn munkamenet megvaltozott a teljes forrasellenorzes kozben.');
  const summarize=r=>({status:r.state.status,boardId:r.boardId,
   planVersion:r.planVersion,sessionId:r.sessionId,revision:r.revision,
   sourceDraftSha256:r.sourceDraftSha256,
@@ -407,7 +408,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   approvedSha256:r.approved?.receipt?.sha256||null,
   approvalReceiptSha256:r.approval?.receipt?.sha256||null});
  if(request.action==='inspect'){
-  approvedV1SyncOutput.textContent='V3.'+report.revision+
+  approvedV1SyncOutput.textContent='V'+report.planVersion+'.'+report.revision+
    ' DRAFT teljes SharePoint ellenorzese: '+report.changedTaskCount+
    ' feladat, '+report.fieldChangeCount+' mezo. Monday iras: 0.';
   return summarize(report);
@@ -418,31 +419,32 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
     request.expectedPredecessorSha256!==report.predecessorCompletionSha256||
     request.boardFingerprintSha256!==report.sourceBoardSha256||
     request.boardSnapshot?.id!=='5107075373')
-  throw Error('Nincs friss, egyezo V3 jovahagyasi engedely.');
+  throw Error('Nincs friss, egyezo Vn jovahagyasi engedely.');
  const summary=summarize(report);
  const accepted=await requestVersionedApprovalConsent({
   host:approvedV1SyncOutput.parentElement,summary,
   isCurrent:current});
  if(!accepted||!current())
-  throw Error('A V3 jovahagyast az Uploader nem erositette meg.');
- const done=await store.v3Approval.approve({...args,
+  throw Error('A Vn jovahagyast az Uploader nem erositette meg.');
+ const done=await approvalStore.approve({...args,
   mondayConfirmed:true,uploaderConfirmed:true,userConfirmed:true});
  if(!current()||!['READY_TO_SYNC','READY_TO_CLOSE'].includes(done.state.status)||
     done.sourceDraftSha256!==selected.receipt.sha256)
-  throw Error('A V3 Approved Plan mentese nem igazolt.');
+  throw Error('A Vn Approved Plan mentese nem igazolt.');
  queue.stop();
- singleSession={...selected,status:'APPROVED_V3'};
- approvedV1SyncOutput.textContent='Approved V3 SharePoint nyugtak ellenorizve. '+
+ singleSession={...selected,status:'APPROVED_V'+selected.planVersion};
+ approvedV1SyncOutput.textContent='Approved V'+selected.planVersion+' SharePoint nyugtak ellenorizve. '+
   'Allapot: '+done.state.status+'. Monday-iras: 0. '+ 
   'A V3 szinkronmotor meg nem aktiv.';
  return summarize(done);
 },onVersionedSync:async request=>{
  const account=msal.getAllAccounts()[0],store=singleSyncStore,
   selected=singleSession,opener=window.opener;
- const createdBy=account?.homeAccountId;
- const current=()=>testUi===true&&!!account&&!!store?.v3Sync&&
+ const createdBy=account?.homeAccountId,
+  syncStore=Number.isSafeInteger(selected?.planVersion)?store?.versionedSyncForVersion(selected.planVersion):null;
+ const current=()=>testUi===true&&!!account&&!!syncStore&&
   store===singleSyncStore&&selected===singleSession&&
-  selected?.planVersion===3&&selected.status==='APPROVED_V3'&&
+  Number.isSafeInteger(selected?.planVersion)&&selected.planVersion>=3&&selected.status==='APPROVED_V'+selected.planVersion&&
   selected.sessionId===request.expectedSessionId&&
   selected.revision===request.expectedRevision&&
   selected.receipt?.sha256===request.expectedDraftSha256&&
@@ -454,14 +456,14 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   msal.getAllAccounts()[0]?.homeAccountId===createdBy&&
   msal.getAllAccounts()[0]?.tenantId===account.tenantId;
  if(!current()||!/^\d+$/.test(request.editorId||''))
-  throw Error('A V3 szinkronkapcsolat vagy az Approved Plan megvaltozott.');
+  throw Error('A Vn szinkronkapcsolat vagy az Approved Plan megvaltozott.');
  const args={...request.payload,editorId:request.editorId,createdBy};
- const flow=store.v3Sync;
+ const flow=syncStore;
  if(request.action==='inspect'){
   const r=await flow.inspect(args);
   if(!current()||r.state.model.sessionId!==selected.sessionId||
      r.state.approvedSha256!==request.expectedApprovedSha256)
-   throw Error('A V3 naplok nem a kapcsolt Approved Planhez tartoznak.');
+   throw Error('A Vn naplok nem a kapcsolt Approved Planhez tartoznak.');
   approvedV1SyncOutput.textContent='V3 szinkron naplok: '+r.state.status+
    '; igazolt: '+r.state.verifiedTaskCount+
    '; hatralevo: '+r.state.remainingTaskCount+'.';
@@ -474,25 +476,25 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
      state.approvalReceiptSha256!==request.expectedApprovalReceiptSha256||
      args.mondayConfirmed!==true||
      args.expectedGenerationSha256!==state.generationSha256)
-   throw Error('Nem igazolt a V3 szinkron eloallitott engedelye.');
-  approvedV1SyncOutput.textContent='V3 teljes TEST visszairas Uploader-jovahagyasra var.';
+   throw Error('Nem igazolt a Vn szinkron eloallitott engedelye.');
+  approvedV1SyncOutput.textContent='V'+selected.planVersion+' teljes TEST visszairas Uploader-jovahagyasra var.';
   const accepted=await requestVersionedSyncConsent({
    host:approvedV1SyncOutput.parentElement,state,isCurrent:current});
   if(!accepted||!current())
-   throw Error('V3 szinkron leallitva az Uploader megerosites elott.');
+   throw Error('Vn szinkron leallitva az Uploader megerositese elott.');
   return flow.begin({...args,mondayConfirmed:true,
    uploaderConfirmed:true,userConfirmed:true});
  }
  if(request.action==='v4-ready'){
   const ready=await flow.readiness(args);
-  if(!current()||ready.status!=='V4_READY_TO_START'||ready.startEnabled!==false)
-   throw Error('A V4 elozmeny nem hiteles.');
-  approvedV1SyncOutput.textContent='V3 teljes szinkron igazolt. V4 forras: kesz. '+
-   'Uj terv inditasa meg kulon fejlesztes.';
+  if(!current()||ready.status!=='V'+(selected.planVersion+1)+'_READY_TO_START'||ready.startEnabled!==false)
+   throw Error('A kovetkezo Vn elozmeny nem hiteles.');
+  approvedV1SyncOutput.textContent='V'+selected.planVersion+' teljes szinkron igazolt. V'+(selected.planVersion+1)+' forras: kesz. '+
+   'Uj terv inditasa a projektallapot-felderitesbol indul.';
   return ready;
  }
  if(!['ahead','result','finish'].includes(request.action))
-  throw Error('Ismeretlen V3 szinkronmuvelet.');
+  throw Error('Ismeretlen Vn szinkronmuvelet.');
  const r=await flow[request.action](args);
  if(!current())throw Error('Megszakadt V3 szinkronkapcsolat.');
  approvedV1SyncOutput.textContent=request.action==='ahead'?
@@ -508,7 +510,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
     request.expectedRevision!==singleSyncSelected.revision)
   throw Error('V1 pilot: nincs ellenorzott Approved V1 kapcsolat.');
  const payload=request.payload||{},createdBy=account.homeAccountId;
- if(request.action==='planning-open-v3-approved'){
+ if(request.action==='planning-open-vn-approved'){
   const selected=singleSyncSelected,store=singleSyncStore,opener=window.opener;
   const isCurrent=()=>testUi===true&&store===singleSyncStore&&
    selected===singleSyncSelected&&!singleSession&&!singleSessionQueue&&
@@ -518,17 +520,20 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
    msal.getAllAccounts()[0]?.tenantId===account.tenantId;
   if(!isCurrent()||!/^\d+$/.test(payload.editorId||''))
    throw Error('Nincs biztonsagos Approved V3 ujranyitasi kapcsolat.');
-  const reviewed=await store.v3Sync.inspect({createdBy,editorId:payload.editorId});
+  if(!Number.isSafeInteger(payload.expectedPlanVersion)||payload.expectedPlanVersion<3||payload.expectedPlanVersion>9999)
+   throw Error('Nincs tamogatott Approved Vn verzio.');
+  const approvedSync=store.versionedSyncForVersion(payload.expectedPlanVersion);
+  const reviewed=await approvedSync.inspect({createdBy,editorId:payload.editorId});
   const state=reviewed.state,m=state.model;
-  if(!isCurrent()||m?.version!==3||m.boardId!=='5107075373'||
+  if(!isCurrent()||m?.version!==payload.expectedPlanVersion||m.boardId!=='5107075373'||
      !['READY_TO_SYNC','READY_TO_CLOSE','MANUAL_REVIEW_REQUIRED',
        'V3_SYNC_COMPLETED'].includes(state.status)||
      !/^[a-f0-9]{64}$/.test(state.approvedSha256||'')||
      !/^[a-f0-9]{64}$/.test(state.approvalReceiptSha256||'')||
      m.draftReceipt?.sha256!==m.sourceDraftSha256)
    throw Error('A V3 Approved Plan vagy szinkronnaplo nem bizonyitott.');
-  const handoff={status:'APPROVED_V3',boardId:'5107075373',
-   planVersion:3,sessionId:m.sessionId,revision:m.revision,
+  const handoff={status:'APPROVED_V'+payload.expectedPlanVersion,boardId:'5107075373',
+   planVersion:payload.expectedPlanVersion,sessionId:m.sessionId,revision:m.revision,
    sourceDraftSha256:m.sourceDraftSha256,draft:m.draft,
    receipt:m.draftReceipt,approvedSha256:state.approvedSha256,
    approvalReceiptSha256:state.approvalReceiptSha256,
@@ -538,7 +543,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
    createdBy:m.createdBy,mondayWrites:0};
   if(!isCurrent())throw Error('Az Approved V3 ujranyitasa kozben fiokvaltas tortent.');
   singleSession={...handoff,receipt:handoff.receipt};
-  approvedV1SyncOutput.textContent='Jovahagyott V3.'+m.revision+
+  approvedV1SyncOutput.textContent='Jovahagyott V'+payload.expectedPlanVersion+'.'+m.revision+
    ' terv ujranyitva: '+state.status+'. Ez nem DRAFT szerkesztes. '+
    'Igazolt naplok: '+state.verifiedTaskCount+'.';
   showAccount(account);
