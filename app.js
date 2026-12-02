@@ -485,7 +485,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   return flow.begin({...args,mondayConfirmed:true,
    uploaderConfirmed:true,userConfirmed:true});
  }
- if(request.action==='v4-ready'){
+ if(['v4-ready','next-ready'].includes(request.action)){
   const ready=await flow.readiness(args);
   if(!current()||ready.status!=='V'+(selected.planVersion+1)+'_READY_TO_START'||ready.startEnabled!==false)
    throw Error('A kovetkezo Vn elozmeny nem hiteles.');
