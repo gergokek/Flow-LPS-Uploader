@@ -566,6 +566,14 @@ export function createSingleDraftSessionStore({boardId,driveId,
    throw Error('Nem tamogatott projektverzio.');
   return versionedStores.forVersion(version).draft;
  };
+ const versionedApprovalForVersion=version=>{
+  if(!Number.isSafeInteger(version)||version<3||version>9999)throw Error('Nem tamogatott projektverzio.');
+  return versionedStores.forVersion(version).approval;
+ };
+ const versionedSyncForVersion=version=>{
+  if(!Number.isSafeInteger(version)||version<3||version>9999)throw Error('Nem tamogatott projektverzio.');
+  return versionedStores.forVersion(version).sync;
+ };
  // Existing V3 discovery remains unchanged during the staged integration.
  const v3Graph=graphForVersion(3);
  async function inspectVersionedPlanningState(args={}){
@@ -632,5 +640,6 @@ export function createSingleDraftSessionStore({boardId,driveId,
   inspectV1Pilot:pilot.inspect,writeV1PilotAhead:pilot.writeAhead,
   saveV1PilotResult:pilot.saveResult,fullSync:full,nextSession,v2Flow,nextVersion,
   v3Approval,v3Sync,inspectPlanningState,inspectVersionedPlanningState,
-  versionedDraftForVersion,planningActions});
+  versionedDraftForVersion,versionedApprovalForVersion,
+  versionedSyncForVersion,planningActions});
 }
