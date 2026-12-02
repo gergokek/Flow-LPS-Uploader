@@ -3,6 +3,7 @@
 // transport/display feedback, NEVER an authorization for Monday writes.
 export const SINGLE_DRAFT_PROTOCOL='mflow-single-draft-session-v1';
 const uuid=s=>typeof s==='string'&&/^[a-f0-9-]{36}$/i.test(s);
+const isVersionedPlan=v=>Number.isSafeInteger(v)&&v>=3&&v<=9999;
 export function attachSingleDraftSessionBridge({win=window,
  onSaveRevision=async()=>{},onApprovePlan=async()=>{},
  onPrepareSync=async()=>{},onPilotRequest=async()=>{throw Error('V1 pilot is not connected.');},
@@ -41,7 +42,7 @@ export function attachSingleDraftSessionBridge({win=window,
   if(event.data.kind==='v1-pilot-request'&&approvedForSyncState&&(!selectedSession||(selectedSession.planVersion===2&&event.data.action?.startsWith('v2-flow-')))){
    const x=event.data;
    if(!uuid(x.requestId)||pilotSeen.has(x.requestId)||
-      !['inspect','ahead','result','full-inspect','full-begin','full-reconcile','full-ahead','full-result','full-finish','v2-inspect','v2-begin','v2-open','v2-flow-inspect','v2-flow-begin','v2-flow-approve','v2-flow-ahead','v2-flow-result','v2-flow-finish','planning-inspect','planning-inspect-vn','planning-open','planning-consent','planning-begin','planning-open-v3-approved'].includes(x.action)||
+      !['inspect','ahead','result','full-inspect','full-begin','full-reconcile','full-ahead','full-result','full-finish','v2-inspect','v2-begin','v2-open','v2-flow-inspect','v2-flow-begin','v2-flow-approve','v2-flow-ahead','v2-flow-result','v2-flow-finish','planning-inspect','planning-inspect-vn','planning-open','planning-consent','planning-begin','planning-open-v3-approved','planning-open-vn-approved'].includes(x.action)||
       x.expectedApprovedSha256!==approvedForSyncState.sha256||
       x.expectedSessionId!==approvedForSyncState.sessionId||
       x.expectedRevision!==approvedForSyncState.revision)return;
@@ -57,19 +58,19 @@ export function attachSingleDraftSessionBridge({win=window,
     if(x.action==='v2-flow-approve')approved=true;
     if(x.action==='planning-open'||x.action==='planning-begin'){
      const selected=result;
-     if(selected?.status!=='ACTIVE'||selected.planVersion!==3||
-       !uuid(selected.sessionId)||selected.draft?.session?.planVersion!==3||
+     if(selected?.status!=='ACTIVE'||!isVersionedPlan(selected.planVersion)||
+       !uuid(selected.sessionId)||selected.draft?.session?.planVersion!==selected.planVersion||
        selected.draft.session.sessionId!==selected.sessionId||
        selected.draft.version!==selected.revision||
        !/^[a-f0-9]{64}$/.test(selected.receipt?.sha256||'')||
        selected.mondayWrites!==0)
-      throw Error('A kivalsztott V3 munkamenet nem igazolt.');
-     selectedSession={sessionId:selected.sessionId,planVersion:3,
+      throw Error('A kivalsztott Vn munkamenet nem igazolt.');
+     selectedSession={sessionId:selected.sessionId,planVersion:selected.planVersion,
       revision:selected.revision,sha256:selected.receipt.sha256};
     }
-    if(x.action==='planning-open-v3-approved'){
+    if(['planning-open-v3-approved','planning-open-vn-approved'].includes(x.action)){
      const r=result;
-     if(r?.status!=='APPROVED_V3'||r.planVersion!==3||
+     if(r?.status!=='APPROVED_V'+r.planVersion||!isVersionedPlan(r.planVersion)||
         r.boardId!==boardId||!uuid(r.sessionId)||
         !Number.isSafeInteger(r.revision)||r.revision<0||
         !/^[a-f0-9]{64}$/.test(r.sourceDraftSha256||'')||
@@ -78,9 +79,9 @@ export function attachSingleDraftSessionBridge({win=window,
         !/^[a-f0-9]{64}$/.test(r.approvalReceiptSha256||'')||
         r.mondayWrites!==0||
         !['READY_TO_SYNC','READY_TO_CLOSE','MANUAL_REVIEW_REQUIRED',
-           'V3_SYNC_COMPLETED'].includes(r.syncStatus))
-      throw Error('Jovahagyott V3 SharePoint-nyugtak nem egyeznek.');
-     selectedSession={sessionId:r.sessionId,planVersion:3,
+           'V'+r.planVersion+'_SYNC_COMPLETED'].includes(r.syncStatus))
+      throw Error('Jovahagyott Vn SharePoint-nyugtak nem egyeznek.');
+     selectedSession={sessionId:r.sessionId,planVersion:r.planVersion,
       revision:r.revision,sha256:r.sourceDraftSha256};
      approved=true;
      v3Approved={approvedSha256:r.approvedSha256,
@@ -145,7 +146,7 @@ export function attachSingleDraftSessionBridge({win=window,
    return;
   }
   if(event.data.kind==='versioned-sync-request'&&
-     selectedSession?.planVersion===3&&v3Approved&&approved){
+     isVersionedPlan(selectedSession?.planVersion)&&v3Approved&&approved){
    const x=event.data,requestId=x.requestId;
    if(!uuid(requestId)||pilotSeen.has(requestId)||
       !['inspect','begin','ahead','result','finish','v4-ready'].includes(x.action)||
@@ -165,19 +166,19 @@ export function attachSingleDraftSessionBridge({win=window,
      expectedApprovedSha256:x.expectedApprovedSha256,
      expectedApprovalReceiptSha256:x.expectedApprovalReceiptSha256});
     if(result===undefined||result===null)
-     throw Error('A V3 Sync naplovalasza hianyzik.');
+     throw Error('A Vn Sync naplovalasza hianyzik.');
     emit('versioned-sync-response',{requestId,action:x.action,result});
-    onStatus('v3-'+x.action);
+    onStatus('vn-'+x.action);
    }catch(error){
     emit('versioned-sync-failed',{requestId,action:x.action,
      message:String(error?.message||error).slice(0,350)});
     if(!['inspect','v4-ready'].includes(x.action))blocked=true;
-    onStatus('v3-sync-failed');
+    onStatus('vn-sync-failed');
    }finally{working=false;}
    return;
   }
   if(!selectedSession||approved)return;
-  if(event.data.kind==='versioned-approval-request'&&selectedSession.planVersion===3){
+  if(event.data.kind==='versioned-approval-request'&&isVersionedPlan(selectedSession.planVersion)){
    const x=event.data,req=x.requestId;
    if(!uuid(req)||pilotSeen.has(req)||!['inspect','approve'].includes(x.action)||
       x.expectedSessionId!==selectedSession.sessionId||
@@ -198,7 +199,7 @@ export function attachSingleDraftSessionBridge({win=window,
      mondayConfirmed:x.mondayConfirmed,
      executionId:x.executionId
     });
-    if(result?.boardId!==boardId||result.planVersion!==3||
+    if(result?.boardId!==boardId||result.planVersion!==selectedSession.planVersion||
        result.sessionId!==selectedSession.sessionId||
        result.revision!==selectedSession.revision||
        result.sourceDraftSha256!==selectedSession.sha256||
@@ -206,12 +207,12 @@ export function attachSingleDraftSessionBridge({win=window,
        result.mondaySyncAllowed!==false||
        (x.action==='inspect'&&result.status!=='DRAFT_READY')||
        (x.action==='approve'&&!['READY_TO_SYNC','READY_TO_CLOSE'].includes(result.status)))
-      throw Error('V3 Approved Plan ellenorzott valasza nem egyezik.');
+      throw Error('Vn Approved Plan ellenorzott valasza nem egyezik.');
     if(x.action==='approve'){
      approved=true;
      if(!/^[a-f0-9]{64}$/.test(result.approvedSha256||'')||
         !/^[a-f0-9]{64}$/.test(result.approvalReceiptSha256||''))
-      throw Error('Az Approved V3 igazolas hianyos.');
+      throw Error('Az Approved Vn igazolas hianyos.');
      v3Approved={approvedSha256:result.approvedSha256,
       approvalReceiptSha256:result.approvalReceiptSha256};
     }
@@ -300,7 +301,7 @@ export function attachSingleDraftSessionBridge({win=window,
      !Number.isSafeInteger(verified.revision)||verified.revision<0||
      verified.draft?.session?.sessionId!==verified.sessionId||
      verified.draft?.session?.planVersion!==verified.planVersion||
-     ![1,3].includes(verified.planVersion)||
+     !(verified.planVersion===1||isVersionedPlan(verified.planVersion))||
      verified.draft.version!==verified.revision||
      verified.receipt?.verification!=='content-sha256-and-etag'||
      !/^[a-f0-9]{64}$/.test(verified.receipt.sha256||''))
