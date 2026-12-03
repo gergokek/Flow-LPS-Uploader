@@ -314,3 +314,10 @@ test('current TEST board is admitted while unknown board IDs are rejected',()=>{
  const bad=attachSingleDraftSessionBridge({win:badWindow});
  assert.equal(bad.active,false);
 });
+
+test('only an origin-bound ready bridge can report authenticated state',()=>{
+ const a=ready();assert.equal(a.bridge.notifyAuthenticated(),false);
+ a.emit('hello');assert.equal(a.bridge.notifyAuthenticated(),true);
+ assert.ok(a.sent.some(x=>x.payload.kind==='uploader-authenticated'&&x.origin==='https://monday-test.example'));
+ a.bridge.close();assert.equal(a.bridge.notifyAuthenticated(),false);
+});
