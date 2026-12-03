@@ -48,6 +48,7 @@ const graphButton=document.querySelector('#checkSharePoint');
 const graphResult=document.querySelector('#sharePointResult');
 const driveId='b!YBiCN3mDjkCA0zlGakoS1F6FNi-WzO5Ip7eBTLppUVCRBefvaJ27TYm2xryC37MY';
 const projectBoard=document.querySelector('#projectBoardId');
+const isValidBoardId=value=>typeof value==='string'&&/^\\d{5,20}$/.test(value);
 const projectSetup=document.querySelector('#setupProject');
 const projectResult=document.querySelector('#projectResult');
 const versionFoldersButton=document.querySelector('#setupVersionFolders');
@@ -73,15 +74,15 @@ const msal=new PublicClientApplication({
 });
 function showAccount(account){
  graphButton.disabled=!account;
- document.querySelector('#listStoredSyncCheckpoints').disabled=!account||projectBoard.value.trim()!=='5107075373';
+ document.querySelector('#listStoredSyncCheckpoints').disabled=!account||!isValidBoardId(projectBoard.value.trim());
  projectSetup.disabled=!account;
- versionFoldersButton.disabled=!account||projectBoard.value.trim()!=='5107075373';
- v3InventoryButton.disabled=!account||projectBoard.value.trim()!=='5107075373'||!testUi;
+ versionFoldersButton.disabled=!account||!isValidBoardId(projectBoard.value.trim());
+ v3InventoryButton.disabled=!account||!isValidBoardId(projectBoard.value.trim())||!testUi;
  // The TEST session may only be started from the authenticated Monday opener.
  const connected=!!singleBridge?.active&&singleBridge.ready();
- createSingleDraft.disabled=testUi||!account||!connected||!!singleSession||projectBoard.value.trim()!=='5107075373';
- resumeSingleDraft.disabled=testUi||!account||!connected||!!singleSession||projectBoard.value.trim()!=='5107075373';
- inspectApprovedV1Button.disabled=!account||!connected||!!singleSession||!!singleSyncSelected||syncInspectBusy||projectBoard.value.trim()!=='5107075373';
+ createSingleDraft.disabled=testUi||!account||!connected||!!singleSession||!isValidBoardId(projectBoard.value.trim());
+ resumeSingleDraft.disabled=testUi||!account||!connected||!!singleSession||!isValidBoardId(projectBoard.value.trim());
+ inspectApprovedV1Button.disabled=!account||!connected||!!singleSession||!!singleSyncSelected||syncInspectBusy||!isValidBoardId(projectBoard.value.trim());
  inspectApprovedV1Button.hidden=testUi&&!!singleSyncSelected;
  draftSaveButton.disabled=!account||!draftTransferText;
  editedSave.disabled=!account||!editedDraftText;
@@ -183,7 +184,7 @@ projectSetup.addEventListener('click',async()=>{
 versionFoldersButton.addEventListener('click',async()=>{
  if(projectBusy)return;
  const boardId=projectBoard.value.trim();
- if(boardId!=='5107075373')throw Error('Version folder provisioning is TEST-only.');
+ if(!isValidBoardId(boardId))throw Error('Version folder provisioning is TEST-only.');
  const account=msal.getAllAccounts()[0];
  if(!account){versionFoldersResult.textContent='Microsoft-bejelentkezes szukseges.';return;}
  const layout=versionLayout(boardId,3);
@@ -289,7 +290,7 @@ let v3InventoryBusy=false;
 v3InventoryButton.addEventListener('click',async()=>{
  if(v3InventoryBusy||!testUi)return;
  const current=msal.getAllAccounts()[0],boardId=projectBoard.value.trim();
- if(boardId!=='5107075373'||!current){
+ if(!isValidBoardId(boardId)||!current){
   v3InventoryOutput.textContent='Microsoft-fiok es TEST board szukseges.';return;
  }
  const accountId=current.homeAccountId,tenant=current.tenantId;
@@ -383,7 +384,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   selected.revision===request.expectedRevision&&
   selected.receipt?.sha256===request.expectedDraftSha256&&
   queue?.state().canApprove===true&&
-  projectBoard.value.trim()==='5107075373'&&
+  isValidBoardId(projectBoard.value.trim())&&
   msal.getAllAccounts()[0]?.homeAccountId===createdBy&&
   msal.getAllAccounts()[0]?.tenantId===account.tenantId&&
   singleBridge.active&&singleBridge.ready()&&opener&&!opener.closed&&
@@ -417,7 +418,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
     request.expectedGenerationSha256!==report.generationSha256||
     request.expectedPredecessorSha256!==report.predecessorCompletionSha256||
     request.boardFingerprintSha256!==report.sourceBoardSha256||
-    request.boardSnapshot?.id!=='5107075373')
+    request.boardSnapshot?.id!==projectBoard.value.trim())
   throw Error('Nincs friss, egyezo V3 jovahagyasi engedely.');
  const summary=summarize(report);
  const accepted=await requestVersionedApprovalConsent({
@@ -446,7 +447,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   selected.sessionId===request.expectedSessionId&&
   selected.revision===request.expectedRevision&&
   selected.receipt?.sha256===request.expectedDraftSha256&&
-  projectBoard.value.trim()==='5107075373'&&
+  isValidBoardId(projectBoard.value.trim())&&
   singleBridge.active&&singleBridge.ready()&&opener&&!opener.closed&&
   opener===window.opener&&
   singleBridge.v3Approved()?.approvedSha256===request.expectedApprovedSha256&&
@@ -513,21 +514,21 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   const isCurrent=()=>testUi===true&&store===singleSyncStore&&
    selected===singleSyncSelected&&!singleSession&&!singleSessionQueue&&
    singleBridge.active&&singleBridge.ready()&&opener&&!opener.closed&&
-   window.opener===opener&&projectBoard.value.trim()==='5107075373'&&
+   window.opener===opener&&isValidBoardId(projectBoard.value.trim())&&
    msal.getAllAccounts()[0]?.homeAccountId===createdBy&&
    msal.getAllAccounts()[0]?.tenantId===account.tenantId;
   if(!isCurrent()||!/^\d+$/.test(payload.editorId||''))
    throw Error('Nincs biztonsagos Approved V3 ujranyitasi kapcsolat.');
   const reviewed=await store.v3Sync.inspect({createdBy,editorId:payload.editorId});
   const state=reviewed.state,m=state.model;
-  if(!isCurrent()||m?.version!==3||m.boardId!=='5107075373'||
+  if(!isCurrent()||m?.version!==3||m.boardId!==projectBoard.value.trim()||
      !['READY_TO_SYNC','READY_TO_CLOSE','MANUAL_REVIEW_REQUIRED',
        'V3_SYNC_COMPLETED'].includes(state.status)||
      !/^[a-f0-9]{64}$/.test(state.approvedSha256||'')||
      !/^[a-f0-9]{64}$/.test(state.approvalReceiptSha256||'')||
      m.draftReceipt?.sha256!==m.sourceDraftSha256)
    throw Error('A V3 Approved Plan vagy szinkronnaplo nem bizonyitott.');
-  const handoff={status:'APPROVED_V3',boardId:'5107075373',
+  const handoff={status:'APPROVED_V3',boardId:projectBoard.value.trim(),
    planVersion:3,sessionId:m.sessionId,revision:m.revision,
    sourceDraftSha256:m.sourceDraftSha256,draft:m.draft,
    receipt:m.draftReceipt,approvedSha256:state.approvedSha256,
@@ -549,7 +550,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   // consent/write routes remain unchanged until the paired client is ready.
   const selected=singleSyncSelected,store=singleSyncStore;
   const current=()=>testUi===true&&singleSyncSelected===selected&&singleSyncStore===store&&
-   projectBoard.value.trim()==='5107075373'&&singleBridge.active&&singleBridge.ready()&&
+   isValidBoardId(projectBoard.value.trim())&&singleBridge.active&&singleBridge.ready()&&
    msal.getAllAccounts()[0]?.homeAccountId===createdBy&&
    msal.getAllAccounts()[0]?.tenantId===account.tenantId;
   if(!current())throw Error('A Vn projektkapcsolat megvaltozott.');
@@ -561,7 +562,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
  }
  if(request.action==='planning-inspect'){
   const selected=singleSyncSelected,store=singleSyncStore;
-  if(projectBoard.value.trim()!=='5107075373'||!singleBridge.active||
+  if(!isValidBoardId(projectBoard.value.trim())||!singleBridge.active||
      !singleBridge.ready()||singleSyncSelected!==selected)
    throw Error('A tervallapot ellenorzes kapcsolata megszakadt.');
   const labels={
@@ -604,7 +605,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   const store=singleSyncStore,linked=singleSyncSelected,opener=window.opener;
   const current=()=>store===singleSyncStore&&linked===singleSyncSelected&&
    !singleSession&&!singleSessionQueue&&
-   projectBoard.value.trim()==='5107075373'&&singleBridge.active&&
+   isValidBoardId(projectBoard.value.trim())&&singleBridge.active&&
    singleBridge.ready()&&msal.getAllAccounts()[0]?.homeAccountId===createdBy&&
    msal.getAllAccounts()[0]?.tenantId===account.tenantId&&
    opener&&opener===window.opener&&!opener.closed;
@@ -696,7 +697,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   const store=singleSyncStore,linked=singleSyncSelected,opener=window.opener,
    args={createdBy,editorId:payload.editorId,boardFingerprint:payload.boardFingerprint};
   const current=()=>store===singleSyncStore&&linked===singleSyncSelected&&
-   projectBoard.value.trim()==='5107075373'&&singleBridge.active&&singleBridge.ready()&&
+   isValidBoardId(projectBoard.value.trim())&&singleBridge.active&&singleBridge.ready()&&
    msal.getAllAccounts()[0]?.homeAccountId===createdBy&&
    msal.getAllAccounts()[0]?.tenantId===account.tenantId&&
    opener&&opener===window.opener&&!opener.closed;
@@ -725,7 +726,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   const flow=singleSyncStore.v2Flow,action=request.action.slice(8),args={...payload,createdBy,requestId:request.requestId};
   const selected=singleSyncSelected,store=singleSyncStore,opener=window.opener;
   const isCurrent=()=>singleSyncSelected===selected&&singleSyncStore===store&&
-   projectBoard.value.trim()==='5107075373'&&msal.getAllAccounts()[0]?.homeAccountId===createdBy&&
+   isValidBoardId(projectBoard.value.trim())&&msal.getAllAccounts()[0]?.homeAccountId===createdBy&&
    msal.getAllAccounts()[0]?.tenantId===account.tenantId&&singleBridge.active&&singleBridge.ready()&&
    singleBridge.syncSession()?.sha256===request.expectedApprovedSha256&&
    singleBridge.syncSession()?.sessionId===request.expectedSessionId&&
@@ -764,7 +765,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   if(action==='begin'){
    const selected=singleSyncSelected,store=singleSyncStore,opener=window.opener;
    const isCurrent=()=>singleSyncSelected===selected&&singleSyncStore===store&&
-    projectBoard.value.trim()==='5107075373'&&msal.getAllAccounts()[0]?.homeAccountId===createdBy&&
+    isValidBoardId(projectBoard.value.trim())&&msal.getAllAccounts()[0]?.homeAccountId===createdBy&&
     msal.getAllAccounts()[0]?.tenantId===account.tenantId&&singleBridge.active&&singleBridge.ready()&&
     singleBridge.syncSession()?.sha256===request.expectedApprovedSha256&&
     !!opener&&window.opener===opener&&!opener.closed;
@@ -777,7 +778,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   }
   if(action==='open'){
    const report=await next.open(args),last=report.revisions.at(-1)||report.baseline;
-   const selected={status:'ACTIVE',boardId:'5107075373',planVersion:2,
+   const selected={status:'ACTIVE',boardId:projectBoard.value.trim(),planVersion:2,
     sessionId:report.claim.document.sessionId,revision:last.document.version,
     versionLabel:'V2'+(last.document.version?'.'+last.document.version:''),draft:last.document,receipt:last.receipt};
    installV2EditorQueue(next,selected);
@@ -797,7 +798,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   if(action==='begin'){
    const selected=singleSyncSelected,store=singleSyncStore,opener=window.opener;
    const isCurrent=()=>singleSyncSelected===selected&&singleSyncStore===store&&
-    projectBoard.value.trim()==='5107075373'&&
+    isValidBoardId(projectBoard.value.trim())&&
     msal.getAllAccounts()[0]?.homeAccountId===createdBy&&
     msal.getAllAccounts()[0]?.tenantId===account.tenantId&&
     singleBridge.active&&singleBridge.ready()&&
@@ -896,7 +897,7 @@ function installV2EditorQueue(store,selected){
 async function openSingleSession(kind){
  if(singleBusy||singleSession)return;
  const boardId=projectBoard.value.trim(),account=msal.getAllAccounts()[0];
- if(boardId!=='5107075373'||!account||!singleBridge.active||!singleBridge.ready()){
+ if(!isValidBoardId(boardId)||!account||!singleBridge.active||!singleBridge.ready()){
   singleDraftOutput.textContent='A TEST projekt, Microsoft-bejelentkezés és a Monday TEST-ből indított kapcsolódás szükséges.';
   return;
  }
@@ -944,7 +945,7 @@ async function openSingleSession(kind){
  }finally{
   singleBusy=false;
   const enabled=!!msal.getAllAccounts()[0]&&
-   projectBoard.value.trim()==='5107075373'&&!singleSession&&
+   isValidBoardId(projectBoard.value.trim())&&!singleSession&&
    singleBridge.active&&singleBridge.ready();
   createSingleDraft.disabled=!enabled;resumeSingleDraft.disabled=!enabled;
  }
@@ -952,7 +953,7 @@ async function openSingleSession(kind){
 async function inspectApprovedV1ForSync(){
  if(syncInspectBusy||singleSession||singleSyncSelected||syncPrepareBlocked)return;
  const boardId=projectBoard.value.trim(),account=msal.getAllAccounts()[0];
- if(boardId!=='5107075373'||!account||!singleBridge.active||
+ if(!isValidBoardId(boardId)||!account||!singleBridge.active||
     !singleBridge.ready()){
   approvedV1SyncOutput.textContent='Az Approved Plan V1 csak a kapcsolt Monday TEST-ből, bejelentkezett Microsoft-fiókkal vizsgálható.';
   return;
