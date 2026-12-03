@@ -33,3 +33,14 @@ test('direct project channel reopens Approved Vn without Approved V1 selection',
  assert.match(bridge,/result\.syncStatus/);
  assert.match(bridge,/v3Approved=\{approvedSha256:result\.approvedSha256/);
 });
+
+
+test('direct project Vn start requires a single-use consent permit and binds the opened session',()=>{
+ assert.match(app,/if\(action==='planning-consent'\)/);
+ assert.match(app,/planningStartPermit\.issue/);
+ assert.match(app,/planningStartPermit\.consume/);
+ assert.match(app,/if\(action==='planning-begin'\)/);
+ assert.match(bridge,/START_CONFIRMED_AWAITING_BOARD/);
+ assert.match(bridge,/x\.action==='planning-begin'/);
+ assert.match(bridge,/selectedSession=\{sessionId:result\.sessionId,planVersion:result\.planVersion/);
+});
