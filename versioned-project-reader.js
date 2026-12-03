@@ -14,9 +14,10 @@ import {completedSyncStatus,isVersionedPlan} from './versioned-cycle-version.js'
 import {readVersionedEvidence} from './versioned-evidence-reader.js';
 const clone=x=>structuredClone(x);
 export function createVersionedProjectReader({
- inspectLegacyV2,graphForVersion,inspectCatalog,now=()=>new Date(),check=()=>{}
+ boardId,inspectLegacyV2,graphForVersion,inspectCatalog,now=()=>new Date(),check=()=>{}
 }={}){
- ok([inspectLegacyV2,graphForVersion,inspectCatalog,now,check].every(fn=>typeof fn==='function'),
+ ok(typeof boardId==='string'&&/^\\d{5,20}$/.test(boardId)&&
+  [inspectLegacyV2,graphForVersion,inspectCatalog,now,check].every(fn=>typeof fn==='function'),
   'Invalid Vn project reader dependencies.');
  async function catalog(){
   check();const c=await inspectCatalog();check();
@@ -46,7 +47,7 @@ export function createVersionedProjectReader({
   const graph=await graphForVersion(version);check();
   ok(graph&&typeof graph.read==='function'&&typeof graph.list==='function',
    'No read-only evidence adapter for V'+version+'.');
-  return readVersionedEvidence({version,read:graph.read,list:graph.list,check});
+  return readVersionedEvidence({boardId,version,read:graph.read,list:graph.list,check});
  }
  async function completedPredecessor({version,editorId,createdBy}={}){
   ok(isVersionedPlan(version),'Invalid target version.');
