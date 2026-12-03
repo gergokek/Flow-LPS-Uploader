@@ -557,7 +557,7 @@ export function createSingleDraftSessionStore({boardId,driveId,
   assertCurrent:()=>{check();return true;}});
  const versionedStores=createVersionedStoreFactory({graphForVersion,
   inspectLegacyV2:args=>v2Flow.inspect(args),
-  inspectCatalog:()=>versionFolders.inspect({legacyVersions:[1,2]}),
+  inspectCatalog:()=>versionFolders.inspect({legacyVersions:[1,2],storageMode:'LEGACY_V1_V2'}),
   check,now,randomUUID});
  const v3=versionedStores.forVersion(3);
  const nextVersion=v3.draft,v3Approval=v3.approval,v3Sync=v3.sync;
@@ -585,7 +585,7 @@ export function createSingleDraftSessionStore({boardId,driveId,
   requireValid(!!oldV1Claim,'Hianyzo eredeti V1 munkamenetnyugta.');
   // The version inventory must be complete, not merely a folder name.
   const catalog=await trace.read('VERSION_FOLDER_CATALOG',
-   ()=>versionFolders.inspect({legacyVersions:[1,2]}));check();
+   ()=>versionFolders.inspect({legacyVersions:[1,2],storageMode:'LEGACY_V1_V2'}));check();
   let v3Report=null,v3SyncState=null;
   if(catalog.versions.includes(3)){
    await trace.read('V3_SESSION_CHAIN',async()=>{
