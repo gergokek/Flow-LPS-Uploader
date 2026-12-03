@@ -1,7 +1,7 @@
 // Verify every preceding cycle from the historical V2 root. Each version's
 // model is rebuilt from its predecessor and immutable artifacts, not accepted
 // from a caller's "verified" flag or serialized model. No live board writes.
-import {PILOT_BOARD,pilotAssert as ok,pilotFingerprint,pilotSha,pilotHex,pilotUuid}
+import {pilotAssert as ok,pilotFingerprint,pilotSha,pilotHex,pilotUuid}
  from './v1-pilot-contract.js';
 import {inspectLegacyV2Predecessor} from './versioned-draft-contract.js';
 import {buildVersionedApprovalModelFromArtifacts} from './versioned-approval-core.js';
@@ -13,7 +13,7 @@ export async function deriveCompletedSuccessor({report,version,editorId,createdB
   'The predecessor must be the immediately previous version.');
  const s=await inspectVersionedSyncCycle(report,now),m=s.model;
  ok(s.status===completedSyncStatus(version-1)&&s.remainingTaskCount===0&&
-  s.verifiedTaskCount===m.changedTaskCount&&m.boardId===PILOT_BOARD&&
+  s.verifiedTaskCount===m.changedTaskCount&&typeof m.boardId==='string'&&/^\\d{5,20}$/.test(m.boardId)&&
   m.source?.planVersion===m.version-1&&pilotHex(m.source?.completionSha256)&&
   m.editorId===editorId&&m.createdBy===createdBy&&
   pilotUuid(m.sessionId)&&m.draft?.session?.sessionId===m.sessionId&&
@@ -24,13 +24,13 @@ export async function deriveCompletedSuccessor({report,version,editorId,createdB
  const base=structuredClone(m.draft.base);
  base.tasks=structuredClone(m.draft.working);
  const fingerprint=pilotFingerprint(base);
- ok(base.id===PILOT_BOARD&&base.tasks.length===m.taskCount&&
+ ok(base.id===m.boardId&&base.tasks.length===m.taskCount&&
   await pilotSha(fingerprint)===m.finalBoardSha256,
   'The predecessor final board does not match the approved working state.');
  const source={planVersion:m.version,sessionId:m.sessionId,revision:m.revision,
   approvedSha256:report.approved.receipt.sha256,completionSha256:report.final.receipt.sha256,
   completionBoardSha256:m.finalBoardSha256,sourceClaimSha256:m.claimSha256};
- return {version,boardId:PILOT_BOARD,source,base,fingerprint,editorId,createdBy,
+ return {version,boardId:m.boardId,source,base,fingerprint,editorId,createdBy,
   taskCount:m.taskCount,completedAt:report.final.document.createdAt};
 }
 
