@@ -1,6 +1,6 @@
-// Version bounds and exact lifecycle names. No version is enabled in the UI
-// merely because its number can be represented by this shared contract.
-export const isVersionedPlan=v=>Number.isSafeInteger(v)&&v>=3&&v<=9999;
+// Version bounds and exact lifecycle names. Storage mode distinguishes a
+// versioned V1/V2 from a legacy V1/V2 directory layout.
+export const isVersionedPlan=v=>Number.isSafeInteger(v)&&v>=1&&v<=9999;
 export function requireVersionedPlan(v){
  if(!isVersionedPlan(v))throw Error('Invalid versioned plan.');
  return v;
