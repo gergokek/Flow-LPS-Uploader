@@ -403,7 +403,8 @@ export function attachSingleDraftSessionBridge({win=window,
   return sent;
  }
  const close=()=>{closed=true;win.removeEventListener('message',handler);};
- return Object.freeze({active:true,selected,approvedForSync,close,
+ const notifyAuthenticated=()=>!closed&&!!origin&&emit('uploader-authenticated');
+ return Object.freeze({active:true,selected,approvedForSync,close,notifyAuthenticated,
   ready:()=>!!origin,session:()=>selectedSession,
   syncSession:()=>approvedForSyncState,
   v3Approved:()=>v3Approved});
