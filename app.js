@@ -88,6 +88,7 @@ function showAccount(account){
  editedSave.disabled=!account||!editedDraftText;
  if(!account){status.textContent='Nincs aktív Microsoft-bejelentkezés. A próba nem kér SharePoint-jogosultságot.';return;}
  status.textContent='Sikeres Microsoft-bejelentkezés.\nNév: '+(account.name||'—')+'\nFiók: '+(account.username||'—')+'\nSharePoint-hozzáférés: a külön tesztgombbal ellenőrizhető.';
+ if(testUi&&singleBridge?.active&&singleBridge.ready())singleBridge.notifyAuthenticated();
 }
 msal.initialize().then(()=>{
  window.__flowAuthBooted=true;
