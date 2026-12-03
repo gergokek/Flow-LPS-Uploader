@@ -918,7 +918,9 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
  if(!current()||checked.action!==state.action||checked.planVersion!==state.planVersion||
     checked.revision!==state.revision||checked.boardMatches!==true)
   throw Error('A Vn munkamenet a megnyitas kozben megvaltozott.');
- installV2EditorQueue(store,selected);
+ const bound={append:work=>versionStore.append({...work,
+  createdBy:account.homeAccountId,editorId:payload.editorId})};
+ installV2EditorQueue(bound,selected);
  singleSyncStore=store;
  approvedV1SyncOutput.textContent='Igazolt '+selected.versionLabel+
   ' DRAFT ujranyitva: '+selected.receipt.name+'. Monday-iras: 0.';
