@@ -874,6 +874,27 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   return proof;
  }
  throw Error('Ismeretlen V1 pilot muvelet.');
+},onProjectVersionRequest:async({action,payload})=>{
+ if(action!=='planning-inspect')throw Error('Ismeretlen projektallapot-muvelet.');
+ const account=msal.getAllAccounts()[0],boardId=projectBoard.value.trim(),opener=window.opener;
+ const current=()=>testUi===true&&boardId==='5107075373'&&
+  projectBoard.value.trim()===boardId&&!!account&&
+  msal.getAllAccounts()[0]?.homeAccountId===account.homeAccountId&&
+  msal.getAllAccounts()[0]?.tenantId===account.tenantId&&
+  singleBridge.active&&singleBridge.ready()&&opener&&opener===window.opener&&!opener.closed;
+ if(!current()||!/^[0-9]+$/.test(payload?.editorId||'')||
+    typeof payload?.boardFingerprint!=='string'||!payload.boardFingerprint)
+  throw Error('A read-only projektallapot-kapcsolat nem hitelesitheto.');
+ const store=singleStoreFor(account,boardId);
+ const state=await store.inspectVersionedPlanningState({
+  createdBy:account.homeAccountId,editorId:payload.editorId,
+  boardFingerprint:payload.boardFingerprint});
+ if(!current()||state?.readOnly!==true||state.mondayWrites!==0||
+    state.startEnabled!==false)
+  throw Error('A Vn projektallapot nem teljes vagy a kapcsolat megvaltozott.');
+ approvedV1SyncOutput.textContent='Aktualis projektallapot: '+state.action+
+  ', V'+(state.planVersion??'?')+'. Csak olvasas; Monday-iras: 0.';
+ return {...state,boardId};
 },onStatus:state=>{
  if(state==='ready'){
   showAccount(msal.getAllAccounts()[0]||null);
