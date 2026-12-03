@@ -22,3 +22,14 @@ test('the bridge accepts only a supported Vn and binds completion to that Vn',()
  assert.match(bridge,/V'\+r\.planVersion\+'_SYNC_COMPLETED/);
  assert.match(bridge,/APPROVED_V'\+r\.planVersion/);
 });
+
+
+test('direct project channel reopens Approved Vn without Approved V1 selection',()=>{
+ assert.match(app,/planning-open-approved/);
+ assert.match(app,/store\.versionedSyncForVersion\(payload\.expectedPlanVersion\)/);
+ assert.match(app,/currentState\.action!=='CONTINUE_FINALIZATION'/);
+ assert.match(app,/singleSyncStore=store;\s*singleSession=\{\.\.\.handoff,receipt:handoff\.receipt\}/);
+ assert.match(bridge,/planning-open-approved/);
+ assert.match(bridge,/result\.syncStatus/);
+ assert.match(bridge,/v3Approved=\{approvedSha256:result\.approvedSha256/);
+});
