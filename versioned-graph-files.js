@@ -8,7 +8,7 @@ import {sha256,MAX_DRAFT_BYTES} from './single-draft-session-core.js';
 const blockedHosts=['.sharepoint.com','.sharepointonline.com','.sharepoint-df.com',
  '.1drv.com','.blob.core.windows.net'];
 const ok=(x,m)=>{if(!x)throw Error(m);};
-export function createVersionedGraphFiles({boardId,version=3,driveId,
+export function createVersionedGraphFiles({boardId,version,driveId,
  getAccessToken,fetcher=fetch,assertCurrent=()=>true}={}){
  const layout=versionLayout(boardId,version);
  ok(typeof boardId==='string'&&/^\d{5,20}$/.test(boardId)&&isVersionedPlan(version)&&!layout.legacy&&
