@@ -1,7 +1,7 @@
 // Shared successor artifacts for isolated TEST; V2 is the historical root.
 // The Vn lineage inspector rebuilds all later predecessors from raw evidence.
 // Versioned V3+ SharePoint paths are derived, never submitted by the browser.
-import {PILOT_FIELDS,pilotAssert as ok,pilotStable as stable,
+import {PILOT_BOARD,PILOT_FIELDS,pilotAssert as ok,pilotStable as stable,
  pilotSha as sha,pilotFileSha,pilotUuid,pilotHex,pilotTask,pilotFingerprint}
  from './v1-pilot-contract.js';
 import {inspectV2Cycle} from './v2-approval-sync-contract.js';
