@@ -1,7 +1,7 @@
 // READ ONLY SharePoint folder enumeration for plan version discovery.
 // Folder names are NOT proof of approval, active sessions, or completion.
 // The caller must inspect each discovered version's immutable receipts.
-import {versionFolder,versionLayout,isLegacyVersion} from './version-workspace-layout.js';
+import {versionFolder,versionLayout,isLegacyVersion,PROJECT_STORAGE_MODE} from './version-workspace-layout.js';
 const ok=(v,m)=>{if(!v)throw Error(m);};
 export function createVersionFolderCatalog({boardId,driveId,getAccessToken,
  fetcher=fetch,assertCurrent=()=>true,maxPages=50}={}){
@@ -52,8 +52,8 @@ export function createVersionFolderCatalog({boardId,driveId,getAccessToken,
   ok(!next,'Version folder enumeration exceeded pagination limit.');
   guard();return output.sort((a,b)=>a-b);
  }
- async function inspectFolder(version){
-  const layout=versionLayout(boardId,version);
+ async function inspectFolder(version,storageMode){
+  const layout=versionLayout(boardId,version,storageMode);
   ok(!layout.legacy,'Legacy version cannot be physically enumerated.');
   let hasEvidence=false;
   for(const folder of [layout.session,layout.drafts,layout.approved,layout.sync]){
@@ -84,15 +84,16 @@ export function createVersionFolderCatalog({boardId,driveId,getAccessToken,
   }
   return hasEvidence?'HAS_FILES':'PREPARED_EMPTY';
  }
- async function inspect({legacyVersions=[]}={}){
-  ok(Array.isArray(legacyVersions)&&legacyVersions.every(n=>
-   Number.isSafeInteger(n)&&n>0&&n<=9999&&isLegacyVersion(boardId,n))&&
+ async function inspect({legacyVersions=[],storageMode=PROJECT_STORAGE_MODE.VERSIONED}={}){
+  ok(Object.values(PROJECT_STORAGE_MODE).includes(storageMode)&&
+   Array.isArray(legacyVersions)&&legacyVersions.every(n=>
+   Number.isSafeInteger(n)&&n>0&&n<=9999&&isLegacyVersion(storageMode,n))&&
    new Set(legacyVersions).size===legacyVersions.length,
    'Legacy plan versions must be explicitly verified.');
   const folders=await listFolders();
   const preparedFolders=[],occupiedFolders=[];
   for(const version of folders){
-   const className=await inspectFolder(version);
+   const className=await inspectFolder(version,storageMode);
    if(className==='PREPARED_EMPTY')preparedFolders.push(version);
    else occupiedFolders.push(version);
   }
@@ -102,8 +103,8 @@ export function createVersionFolderCatalog({boardId,driveId,getAccessToken,
   ok(combined.every((n,i)=>n===i+1),
    'A gap exists in the verified plan version list.');
   return Object.freeze({complete:true,versions:combined,
-   paths:Object.freeze(combined.map(n=>versionLayout(boardId,n))),
-   folderVersions:occupiedFolders,preparedFolders,legacyVersions:[...legacyVersions],readOnly:true,
+   paths:Object.freeze(combined.map(n=>versionLayout(boardId,n,storageMode))),
+   folderVersions:occupiedFolders,preparedFolders,legacyVersions:[...legacyVersions],storageMode,readOnly:true,
    projectWrites:0});
  }
  return Object.freeze({inspect});
