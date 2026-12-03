@@ -150,3 +150,11 @@ A következő fejlesztés ezért a V0→V1 indulás általánosítása. A koráb
 - Új `project-initial-version-proof.js`: új projekthez csak teljesen üres és teljes katalógus, projekthez kötött ellenőrzött V0 Approved hash, valamint friss teljes Monday-board hash egyezése esetén ad `READY_TO_START / START_NEXT / V1` állapotot. Eltérés esetén blokkol; a modul deklaráltan read-only, Monday/SharePoint írása 0.
 - Új szintetikus tesztek: szabályos V1 readiness, board-eltérés, hiányos/nem üres katalógus, board-azonosító és V0 hash/verzió hibák. Uploader CI [47080936328](https://github.com/gergokek/Flow-LPS-Uploader/actions/runs/47080936328) SUCCESS.
 - Hatókör: ez az önálló readiness-kapu még nincs bekötve a futó Monday–Uploader projektfelismerésbe, és V1 create-only tároló/újraindítás-helyreállítás sincs kész. Nem jelenti azt, hogy az új projekt teljes V0→V1 folyamata már működik. Következő: a valós V0 Approved bizonyítékfeloldó és friss board-ellenőrző bekötése, majd V1 Session/manifest/claim/baseline create-only store és recovery, end-to-end szintetikus regresszióval.
+
+
+## 2026-12-03 – Prioritásváltás: Vx lezárása a V0/new-board előtt
+A felhasználó pontosítása felülírja a fenti V0→V1 bootstrap sorrendet. Elsőként a jelenlegi TEST projekten, a történeti V2-ből induló V3→Vn automatikus életciklust zárjuk le; új board létrehozása V0-ból és azon a V3 kipróbálása csak későbbi acceptance fázis.
+
+Következő munkasor: (1) állapotfelismerés és Uploader bridge legyen board/identity alapú, ne igényeljen Approved V1 kiválasztást; (2) a felismert Vn-hez kötött start/open/append/Approved/Sync útvonalak és UI triggerpontok lezárása; (3) V4/V5 kétablakos regresszió, majd mindkét feature HEAD-et pinelő izolált TEST release és egy felhasználói acceptance; (4) ezt követően új board V0 bootstrap és V3 teszt.
+
+A `project-initial-version-proof.js` read-only kapu megmarad, de most nincs további V0→V1 implementáció. A 2026-11-30-i V3.2 és V2/V1 nyugták változatlanok, új V4 nem indul, Monday/SharePoint projektadat-írás és release nincs.
