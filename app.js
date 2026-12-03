@@ -875,7 +875,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
  }
  throw Error('Ismeretlen V1 pilot muvelet.');
 },onProjectVersionRequest:async({action,payload})=>{
- if(!['planning-inspect','planning-open','planning-consent','planning-begin'].includes(action))throw Error('Ismeretlen projektallapot-muvelet.');
+ if(!['planning-inspect','planning-open','planning-consent','planning-begin','planning-open-approved'].includes(action))throw Error('Ismeretlen projektallapot-muvelet.');
  const account=msal.getAllAccounts()[0],boardId=projectBoard.value.trim(),opener=window.opener;
  const current=()=>testUi===true&&boardId==='5107075373'&&
   projectBoard.value.trim()===boardId&&!!account&&
@@ -896,6 +896,46 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   approvedV1SyncOutput.textContent='Aktualis projektallapot: '+state.action+
    ', V'+(state.planVersion??'?')+'. Csak olvasas; Monday-iras: 0.';
   return {...state,boardId};
+ }
+ if(action==='planning-open-approved'){
+  if(singleSession||singleSessionQueue||
+     !Number.isSafeInteger(payload.expectedPlanVersion)||
+     payload.expectedPlanVersion<3||payload.expectedPlanVersion>9999)
+   throw Error('Nincs szabad, tamogatott Approved Vn projektkapcsolat.');
+  const currentState=await store.planningActions.inspect(args);
+  if(!current()||currentState.action!=='CONTINUE_FINALIZATION'||
+     currentState.planVersion!==payload.expectedPlanVersion||
+     currentState.boardMatches!==true||currentState.approvedVerified!==true)
+   throw Error('A projekt nem ugyanazt az Approved Vn allapotot igazolja.');
+  const flow=store.versionedSyncForVersion(payload.expectedPlanVersion);
+  const reviewed=await flow.inspect(args),state=reviewed.state,m=state?.model;
+  const syncStatus=state?.status;
+  if(!current()||m?.version!==payload.expectedPlanVersion||m.boardId!==boardId||
+     !['READY_TO_SYNC','READY_TO_CLOSE','MANUAL_REVIEW_REQUIRED',
+       'V'+payload.expectedPlanVersion+'_SYNC_COMPLETED'].includes(syncStatus)||
+     !/^[a-f0-9]{64}$/.test(state.approvedSha256||'')||
+     !/^[a-f0-9]{64}$/.test(state.approvalReceiptSha256||'')||
+     m.draftReceipt?.sha256!==m.sourceDraftSha256||
+     !/^[a-f0-9]{64}$/.test(m.sourceDraftSha256||'')||
+     !m.draft||m.draft.session?.sessionId!==m.sessionId||
+     m.draft.session?.planVersion!==payload.expectedPlanVersion||
+     m.draft.version!==m.revision)
+   throw Error('A Vn Approved Plan vagy a sync-lanc nem bizonyitott.');
+  const handoff={status:'APPROVED_V'+payload.expectedPlanVersion,boardId,
+   planVersion:payload.expectedPlanVersion,sessionId:m.sessionId,revision:m.revision,
+   sourceDraftSha256:m.sourceDraftSha256,draft:m.draft,receipt:m.draftReceipt,
+   approvedSha256:state.approvedSha256,
+   approvalReceiptSha256:state.approvalReceiptSha256,
+   syncStatus:state.status,verifiedTaskCount:state.verifiedTaskCount,
+   remainingTaskCount:state.remainingTaskCount,
+   expectedBoardSha256:state.expectedBoardSha256,
+   createdBy:m.createdBy,mondayWrites:0};
+  if(!current())throw Error('Az Approved Vn ujranyitas kozben a kapcsolat megvaltozott.');
+  singleSyncStore=store;
+  singleSession={...handoff,receipt:handoff.receipt};
+  approvedV1SyncOutput.textContent='Approved V'+payload.expectedPlanVersion+
+   ' es teljes Vn sync-naplolanc visszaellenorizve. Monday-iras: 0.';
+  return handoff;
  }
  if(singleSession||singleSessionQueue||
     !Number.isSafeInteger(payload.expectedPlanVersion)||
