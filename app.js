@@ -48,6 +48,7 @@ const graphButton=document.querySelector('#checkSharePoint');
 const graphResult=document.querySelector('#sharePointResult');
 const driveId='b!YBiCN3mDjkCA0zlGakoS1F6FNi-WzO5Ip7eBTLppUVCRBefvaJ27TYm2xryC37MY';
 const projectBoard=document.querySelector('#projectBoardId');
+if(testUi){const linkedBoard=new URLSearchParams(location.hash.replace(/^#/,'')).get('board');if(['5107075373','5109233675'].includes(linkedBoard))projectBoard.value=linkedBoard;}
 const projectSetup=document.querySelector('#setupProject');
 const projectResult=document.querySelector('#projectResult');
 const versionFoldersButton=document.querySelector('#setupVersionFolders');
@@ -877,7 +878,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
 },onProjectVersionRequest:async({action,payload})=>{
  if(!['planning-inspect','planning-open','planning-consent','planning-begin','planning-open-approved'].includes(action))throw Error('Ismeretlen projektallapot-muvelet.');
  const account=msal.getAllAccounts()[0],boardId=projectBoard.value.trim(),opener=window.opener;
- const current=()=>testUi===true&&boardId==='5107075373'&&
+ const current=()=>testUi===true&&['5107075373','5109233675'].includes(boardId)&&
   projectBoard.value.trim()===boardId&&!!account&&
   msal.getAllAccounts()[0]?.homeAccountId===account.homeAccountId&&
   msal.getAllAccounts()[0]?.tenantId===account.tenantId&&
