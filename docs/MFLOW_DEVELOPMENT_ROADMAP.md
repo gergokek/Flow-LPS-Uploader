@@ -184,3 +184,12 @@ A `project-initial-version-proof.js` read-only kapu megmarad, de most nincs tov�
 - A verziózott bridge teszt statikusan ellenőrzi a `planning-consent` → permit → `planning-begin` utat, a permit egyszeri felhasználását és az ACTIVE Vn session bridge-kötését, Approved V1 kiválasztása nélkül.
 - Uploader CI [#47099682034](https://github.com/gergokek/Flow-LPS-Uploader/actions/runs/47099682034): SUCCESS. Flow teljes CI [#47100308874](https://github.com/gergokek/Flow-LPS/actions/runs/47100308874): SUCCESS.
 - Kódoldali Vn lifecycle lezárva; TEST release/live elfogadás még nincs. Következő: páros TEST acceptance, utána új board V0→V3.
+
+
+## 2026-12-03 – Vx páros TEST kiadás előkészítve
+
+- Az Uploader izolált Pages preview workflow most a `feat/vx-auto-project-state` ágat választja, és a `/test/` tartalom mellett továbbra is a `main` buildet teszi a Pages gyökérbe. A gyökérfájlok hash-összehasonlítása véd a nem szándékos production-változás ellen.
+- Páros Flow oldali kiadási útvonal is frissült: explicit app/version/feature/board target, kötelező read-only TEST build és board-ID egyezés; production azonosítóra vagy nem latest DRAFT verzióra leáll.
+- Cél board `5109233675`, view `62079846`; a view app-feature azonosítója `127885536`. Korábbi TEST app/version azonosítók: `12560827` / `19537785`; verzió státusza csak kiadás előtti preflight után tekinthető igazoltnak.
+- Uploader workflow commit `a849699`; Flow párja `a5386ca` és tesztfixture-frissítése `e15ace6`. Flow CI [47105345739](https://github.com/gergokek/Flow-LPS/actions/runs/47105345739) és Uploader CI [47105130403](https://github.com/gergokek/Flow-LPS-Uploader/actions/runs/47105130403) SUCCESS.
+- Nincs Pages deploy, Monday TEST release vagy Monday/SharePoint projektadat-írás. Következő: a két TEST workflow kézi indítása és a páros elfogadási próba; ezután indulhat az új board V0→V3 acceptance.
