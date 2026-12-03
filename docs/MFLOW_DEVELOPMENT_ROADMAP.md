@@ -128,3 +128,19 @@ A felhasználó kérésére a C3/D fejlesztés határozatlan időre szünetel. E
 - Rögzített kódállapot: Monday 6c7e9bb9cce31c849db7f1b72b65724f5e5015ac; Uploader 3d91d16d23a9f59c118c7afd9e3bab9df92ef0ce (a szüneteltetési dokumentációs commit előtti állapot). A V3 regresszió javított, pinelt futása 46021292066 SUCCESS; Uploader 46021131407 SUCCESS (352/352); Monday regresszió 355/355; Vx 46021146448 SUCCESS (39/39).
 - A V3.2 élő TEST ciklus lezárt, a V4 indítása továbbra is tiltott. A Vn read-only RPC, store factory és verzióhoz kötött engedély kész, a tényleges dinamikus start/open/append/Approved/Sync, UI és kétablakos teszt még hátravan. Nincs új TEST kiadás. Production és történeti projektadatok változatlanok.
 - Újrakezdés: mindkét TEST ág HEAD, roadmap, bookmark, CI és a tényleges deploy állapot ellenőrzése; C3.2 dinamikus útvonalak, majd D.1 releváns triggerpontok és UI, D.2 integrált böngészős regresszió, páros TEST kiadás és egy összevont felhasználói elfogadás. Ne ismételd a V3 szinkront. Új fejlesztéshez külön felhasználói utasítás szükséges.
+
+
+## 2026-12-03 – Fejlesztés folytatása / V0→V1 bootstrap audit
+A felhasználó folytatást kért. A 2026-11-30-i PAUSED_BY_USER bejegyzést ez a döntés felülírja; a projekt továbbfejlesztése folytatható. Kiadás és Monday/SharePoint éles írás nem történt.
+
+### Új projektek és V3 előtti állapot
+- A `version-workspace-layout.js` útvonal-kontraktusa megkülönbözteti a régi TEST board V1/V2 mappáit, és más boardokra a `Projects/{boardId}/Versions/V0001/{Session,Drafts,Approved,Sync}` struktúrát adja. Ez kizárólag útvonal-konvenció; nem valósít meg önmagában V1-es életciklust.
+- A V1 manifest szerződése már megköveteli a V0 jóváhagyási hashét (`sourcePlanVersion: 0`, `sourceReferenceKind: APPROVED_V0`). A jelenlegi `versioned-project-reader.js` viszont kötelezően a legacy TEST V2 előzmény-ellenőrzéséből indul, a verziókatalógus minimum két verziót vár. A `versioned-draft-storage.js` rögzíti a régi TEST board ID-t és az előző verzióra épülő forrást várja.
+- Következmény: új boardon a mappastruktúra és a V1 manifest formátuma definiált, de a V0 jóváhagyott kezdőállapotból automatikusan V1 DRAFT-ig tartó end-to-end felismerés/indítás nincs megvalósítva vagy bizonyítva. Ezt nem kezeljük kész funkcióként.
+
+### Következő közvetlen munkacsomag
+**C3.2a – projekt bootstrap és V0→V1.** A régi TEST V1/V2 kompatibilitás megőrzése mellett külön, read-only bootstrap felismerő kell az új projekthez: board-azonosító és projektkulcs ellenőrzése, egyértelmű V0 Approved bizonyíték felderítése és hash-visszaellenőrzése, hiányos/duplikált/ellentmondó forrás esetén fail-closed; majd csak explicit indítási jóváhagyással create-only V1 Session/manifest/claim/baseline. A V1 reader/store nem támaszkodhat legacy TEST board ID-ra.
+
+Kilépési feltételek: üres új projekt → V0 bizonyíték → V1 read-only readiness → explicit indítás → V1 DRAFT resume; retry/reopen/duplikált mappa-fájl, V0 hiány vagy hash-eltérés esetén nincs új verzió és nincs Monday írás. Szintetikus tesztek és CI után a V3+ kétablakos regressziót is változatlanul futtatni kell. Valós projekt bootstrap külön elfogadási lépés; production és Monday sync nem érinthető.
+
+A következő fejlesztés ezért a V0→V1 indulás általánosítása. A korábbi V3+ fejlesztési eredmények meglétét és CI-jét újra ellenőrizni kell, mert a folytatáskor az Uploader `feat/vx-auto-project-state` branch HEAD-je `439ffadab6d78bb4bbdf7ec075e0795bcb6d3e78` volt; a korábbi későbbi állapotként említett commitok ezen a branch headen nem találhatók.
