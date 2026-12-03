@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {attachSingleDraftSessionBridge} from './single-draft-session-bridge.js';
 
-const boardId='5107075373',
+const boardId='5109233675',
  nonce='11111111-1111-4111-8111-111111111111',
  sessionId='22222222-2222-4222-8222-222222222222',
  protocol='mflow-single-draft-session-v1';
@@ -306,4 +306,11 @@ test('planning-open binds an active Vn DRAFT without Approved V1 selection',asyn
   requestId:'88888888-8888-4888-8888-888888888888'});
  assert.equal(calls.length,1,'an active session blocks a second project request');
  a.bridge.close();
+});
+
+test('current TEST board is admitted while unknown board IDs are rejected',()=>{
+ const a=ready();a.emit('hello');assert.equal(a.bridge.ready(),true);a.bridge.close();
+ const badWindow={opener:{},location:{hash:'#mflow-session='+nonce+'&board=9999999999'},addEventListener(){},removeEventListener(){}};
+ const bad=attachSingleDraftSessionBridge({win:badWindow});
+ assert.equal(bad.active,false);
 });
