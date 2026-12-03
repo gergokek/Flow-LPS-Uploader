@@ -48,7 +48,7 @@ const graphButton=document.querySelector('#checkSharePoint');
 const graphResult=document.querySelector('#sharePointResult');
 const driveId='b!YBiCN3mDjkCA0zlGakoS1F6FNi-WzO5Ip7eBTLppUVCRBefvaJ27TYm2xryC37MY';
 const projectBoard=document.querySelector('#projectBoardId');
-const isValidBoardId=value=>typeof value==='string'&&/^\\d{5,20}$/.test(value);
+const isValidBoardId=value=>typeof value==='string'&&/^\d{5,20}$/.test(value);
 const projectSetup=document.querySelector('#setupProject');
 const projectResult=document.querySelector('#projectResult');
 const versionFoldersButton=document.querySelector('#setupVersionFolders');
