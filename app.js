@@ -875,7 +875,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
  }
  throw Error('Ismeretlen V1 pilot muvelet.');
 },onProjectVersionRequest:async({action,payload})=>{
- if(!['planning-inspect','planning-open'].includes(action))throw Error('Ismeretlen projektallapot-muvelet.');
+ if(!['planning-inspect','planning-open','planning-consent','planning-begin'].includes(action))throw Error('Ismeretlen projektallapot-muvelet.');
  const account=msal.getAllAccounts()[0],boardId=projectBoard.value.trim(),opener=window.opener;
  const current=()=>testUi===true&&boardId==='5107075373'&&
   projectBoard.value.trim()===boardId&&!!account&&
@@ -900,8 +900,67 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
  if(singleSession||singleSessionQueue||
     !Number.isSafeInteger(payload.expectedPlanVersion)||
     payload.expectedPlanVersion<3||payload.expectedPlanVersion>9999||
-    !Number.isSafeInteger(payload.expectedRevision)||payload.expectedRevision<0)
-  throw Error('Nincs igazolt Vn DRAFT vagy mar aktiv szerkesztesi munkamenet.');
+    !/^[a-f0-9]{64}$/.test(payload.expectedPredecessorSha256||'')||
+    payload.mondayConfirmed!==true)
+  throw Error('Nincs teljes, jovahagyott Vn projektallapot.');
+ const expectedState=await store.planningActions.inspect(args);
+ if(!current()||expectedState.action!=='START_NEXT'||
+    expectedState.planVersion!==payload.expectedPlanVersion||
+    expectedState.predecessorCompletionSha256!==payload.expectedPredecessorSha256||
+    expectedState.boardMatches!==true||
+    expectedState.verifiedVersionCount!==expectedState.planVersion-1)
+  throw Error('A Vn inditas elozmenye megvaltozott vagy nem teljes.');
+ if(action==='planning-consent'){
+  planningStartPermit.clear();
+  if(!planningStartConsentHost)
+   throw Error('A kulon Uploader-jovahagyas felulete nem erheto el.');
+  const confirmed=await requestPlanningStartConsent({
+   host:planningStartConsentHost,state:expectedState,isCurrent:current});
+  const permit=planningStartPermit.issue({state:expectedState,args:{
+   ...args,...payload},confirmed,isCurrent:current});
+  approvedV1SyncOutput.textContent='V'+expectedState.planVersion+
+   '.0 Uploader-jovahagyasa megvan. Friss Monday-board igazolas kovetkezik; meg nincs SharePoint-iras.';
+  return permit;
+ }
+ if(action==='planning-begin'){
+  const authorization=planningStartPermit.consume({...args,...payload});
+  const state=authorization.state;
+  let selected,failedStage=null;
+  selected=await runPlanningStartFlow({
+   inspected:state,isCurrent:current,
+   consent:async()=>authorization.uploaderConfirmed,
+   execute:()=>store.planningActions.execute({...args,...payload,
+    mondayConfirmed:true,uploaderConfirmed:true,userConfirmed:true}),
+   select:run=>verifiedVersionedSelection(run.report),
+   attach:async verified=>{
+    if(!current()||verified.planVersion!==state.planVersion)
+     throw Error('A Vn DRAFT atadas kapcsolata megvaltozott.');
+    const versionStore=store.versionedDraftForVersion(verified.planVersion);
+    const bound={append:work=>versionStore.append({...work,
+     createdBy:account.homeAccountId,editorId:payload.editorId})};
+    installV2EditorQueue(bound,verified);
+    singleSyncStore=store;
+   },
+   onPhase:(phase,details)=>{
+    if(phase==='FAILED'){
+     failedStage=details;
+     approvedV1SyncOutput.textContent='V'+state.planVersion+
+      '.0 inditas nem igazolt. Fazis: '+details?.phase+'. '+details?.message+
+      (details?.writeMayHaveStarted?
+       '\nSharePoint-fajlok mar letrejohettek. Ne inditsd ujra; csak olvasasi ellenorzes szukseges.':
+       '\nSharePoint-fajlletrehozas nem indult.');
+    }else approvedV1SyncOutput.textContent='V'+state.planVersion+
+     '.0 inditas: '+phase+'.';
+   }
+  });
+  if(!selected||!current())throw Error('A Vn DRAFT atadas nem igazolt.');
+  approvedV1SyncOutput.textContent='ACTIVE '+selected.versionLabel+
+   ' DRAFT letrehozva es SHA/eTag alapjan visszaellenorizve. Monday-iras: 0.';
+  return selected;
+ }
+ if(action!=='planning-open'||!Number.isSafeInteger(payload.expectedRevision)||
+    payload.expectedRevision<0)
+  throw Error('Ismeretlen Vn projektmuvelet.');
  const state=await store.planningActions.inspect(args);
  if(!current()||state.action!=='RESUME_DRAFT'||
     state.planVersion!==payload.expectedPlanVersion||
