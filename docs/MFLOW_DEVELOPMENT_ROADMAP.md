@@ -178,3 +178,9 @@ A `project-initial-version-proof.js` read-only kapu megmarad, de most nincs tov�
 - A `tests/versioned-bridge-vn.test.js` ellenőrzi, hogy Approved Vn közvetlen projektcsatornán, V1 kiválasztása nélkül nyílik újra; az app a verzióhoz kötött sync store-t és sessiont aktiválja, a bridge pedig ugyanahhoz az Approved hash-párhoz köti a Sync RPC-t.
 - Uploader CI [#47099298099](https://github.com/gergokek/Flow-LPS-Uploader/actions/runs/47099298099): SUCCESS. A paired Flow teljes CI [#47099030666](https://github.com/gergokek/Flow-LPS/actions/runs/47099030666) és V2→V5 synthetic lifecycle [#47099030821](https://github.com/gergokek/Flow-LPS/actions/runs/47099030821): SUCCESS.
 - Nincs deploy, TEST release vagy élő Monday/SharePoint adatírás; a következő elfogadási kapu a páros TEST telepítés és integrációs próba.
+
+
+## 2026-12-03 – Közvetlen Vn start regresszió
+- A verziózott bridge teszt statikusan ellenőrzi a `planning-consent` → permit → `planning-begin` utat, a permit egyszeri felhasználását és az ACTIVE Vn session bridge-kötését, Approved V1 kiválasztása nélkül.
+- Uploader CI [#47099682034](https://github.com/gergokek/Flow-LPS-Uploader/actions/runs/47099682034): SUCCESS. Flow teljes CI [#47100308874](https://github.com/gergokek/Flow-LPS/actions/runs/47100308874): SUCCESS.
+- Kódoldali Vn lifecycle lezárva; TEST release/live elfogadás még nincs. Következő: páros TEST acceptance, utána új board V0→V3.
