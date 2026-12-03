@@ -44,7 +44,7 @@ export function attachSingleDraftSessionBridge({win=window,
   if(!origin||event.origin!==origin||working||blocked)return;
   if(event.data.kind==='project-version-request'){
    const x=event.data;
-   if(!uuid(x.requestId)||projectSeen.has(x.requestId)||!['planning-inspect','planning-open'].includes(x.action)||
+   if(!uuid(x.requestId)||projectSeen.has(x.requestId)||!['planning-inspect','planning-open','planning-consent','planning-begin'].includes(x.action)||
       !x.payload||!(typeof x.payload.editorId==='string'&&x.payload.editorId.length>0&&[...x.payload.editorId].every(ch=>ch>='0'&&ch<='9'))||
       typeof x.payload.boardFingerprint!=='string'||!x.payload.boardFingerprint||
       selectedSession||approvedForSyncState)return;
@@ -57,6 +57,14 @@ export function attachSingleDraftSessionBridge({win=window,
         !['START_NEXT','RESUME_DRAFT','CONTINUE_FINALIZATION','MANUAL_REVIEW',
           'VERSION_LIMIT_REACHED'].includes(result.action))
       throw Error('A read-only projektállapot eredménye nem igazolt.');
+    }else if(x.action==='planning-consent'){
+     if(result?.status!=='START_CONFIRMED_AWAITING_BOARD'||
+        !isVersionedPlan(result.planVersion)||!uuid(result.permitId)||
+        result.executionId!==x.payload.executionId||
+        !/^[a-f0-9]{64}$/.test(result.predecessorCompletionSha256||'')||
+        result.predecessorCompletionSha256!==x.payload.expectedPredecessorSha256||
+        result.mondayWrites!==0||result.readOnly!==true)
+      throw Error('A Vn indítási engedélye nem igazolt.');
     }else{
      if(result?.status!=='ACTIVE'||result.boardId!==boardId||
         !isVersionedPlan(result.planVersion)||!uuid(result.sessionId)||
@@ -67,7 +75,7 @@ export function attachSingleDraftSessionBridge({win=window,
         result.draft?.version!==result.revision||
         !/^[a-f0-9]{64}$/.test(result.receipt?.sha256||'')||
         !result.receipt?.eTag||result.mondayWrites!==0)
-      throw Error('A Vn DRAFT újranyitás eredménye nem igazolt.');
+      throw Error('A Vn DRAFT újranyitás/indítás eredménye nem igazolt.');
      selectedSession={sessionId:result.sessionId,planVersion:result.planVersion,
       revision:result.revision,sha256:result.receipt.sha256};
     }
