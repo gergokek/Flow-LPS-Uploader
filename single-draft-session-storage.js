@@ -555,7 +555,7 @@ export function createSingleDraftSessionStore({boardId,driveId,
   assertCurrent:()=>{check();return true;}});
  const graphForVersion=version=>createVersionedGraphFiles({boardId,version,driveId,getAccessToken,fetcher,
   assertCurrent:()=>{check();return true;}});
- const versionedStores=createVersionedStoreFactory({graphForVersion,
+ const versionedStores=createVersionedStoreFactory({boardId,graphForVersion,
   inspectLegacyV2:args=>v2Flow.inspect(args),
   inspectCatalog:()=>versionFolders.inspect({legacyVersions:[1,2],storageMode:'LEGACY_V1_V2'}),
   check,now,randomUUID});
