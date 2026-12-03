@@ -282,3 +282,28 @@ test('read-only project version inspection works without Approved V1 selection a
  assert.equal(a.bridge.approvedForSync(),false);
  a.bridge.close();
 });
+
+test('planning-open binds an active Vn DRAFT without Approved V1 selection',async()=>{
+ const v4id='44444444-4444-4444-8444-444444444444',calls=[];
+ const a=ready(undefined,async request=>{
+  calls.push(request);
+  return {status:'ACTIVE',boardId,planVersion:4,sessionId:v4id,revision:2,
+   draft:{boardId,version:2,session:{sessionId:v4id,planVersion:4}},
+   receipt:{sha256:'c'.repeat(64),eTag:'v4etag',
+    verification:'content-sha256-and-etag'},mondayWrites:0};
+ });
+ a.emit('hello');
+ const request={requestId:'77777777-7777-4777-8777-777777777777',
+  action:'planning-open',payload:{editorId:'96423073',boardFingerprint:'verified-board',
+   expectedPlanVersion:4,expectedRevision:2}};
+ await a.emit('project-version-request',request);
+ assert.equal(calls.length,1);
+ assert.equal(a.bridge.session()?.sessionId,v4id);
+ assert.equal(a.bridge.session()?.planVersion,4);
+ assert.ok(a.sent.some(x=>x.payload.kind==='project-version-response'&&
+  x.payload.action==='planning-open'&&x.payload.result.sessionId===v4id));
+ await a.emit('project-version-request',{...request,
+  requestId:'88888888-8888-4888-8888-888888888888'});
+ assert.equal(calls.length,1,'an active session blocks a second project request');
+ a.bridge.close();
+});
