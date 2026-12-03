@@ -158,3 +158,10 @@ A felhasználó pontosítása felülírja a fenti V0→V1 bootstrap sorrendet. E
 Következő munkasor: (1) állapotfelismerés és Uploader bridge legyen board/identity alapú, ne igényeljen Approved V1 kiválasztást; (2) a felismert Vn-hez kötött start/open/append/Approved/Sync útvonalak és UI triggerpontok lezárása; (3) V4/V5 kétablakos regresszió, majd mindkét feature HEAD-et pinelő izolált TEST release és egy felhasználói acceptance; (4) ezt követően új board V0 bootstrap és V3 teszt.
 
 A `project-initial-version-proof.js` read-only kapu megmarad, de most nincs további V0→V1 implementáció. A 2026-11-30-i V3.2 és V2/V1 nyugták változatlanok, új V4 nem indul, Monday/SharePoint projektadat-írás és release nincs.
+
+
+## 2026-12-03 – Board-azonos projektcsatornán Vn indítás
+- A `feat/vx-auto-project-state` ágon a projekt-szintű bridge most már fogadja a `planning-consent` és `planning-begin` műveletet is, Approved V1 session kiválasztása nélkül.
+- A hozzájárulás egyszer használatos permitet ad; az indítás előtt a Monday oldal friss teljes board snapshotot küld. Az Uploader újraellenőrzi a projektállapotot, permitet fogyaszt, majd a Vn.0 DRAFT-ot SHA/eTag alapján visszaolvassa. Bizonytalan írás után nincs automatikus újrapróbálás.
+- Uploader kódcommit: `e48fa103`. CI [#47088199088](https://github.com/gergokek/Flow-LPS-Uploader/actions/runs/47088199088): SUCCESS. A páros Flow workflow ehhez a commit SHA-hoz kötve.
+- Nem történt SharePoint/ Monday projektadat-írás, merge, TEST release vagy deploy. A Vn mentés/folytatás és jóváhagyási/szinkron útvonal teljes közvetlen bekötése még nyitott.
