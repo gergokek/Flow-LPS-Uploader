@@ -44,18 +44,33 @@ export function attachSingleDraftSessionBridge({win=window,
   if(!origin||event.origin!==origin||working||blocked)return;
   if(event.data.kind==='project-version-request'){
    const x=event.data;
-   if(!uuid(x.requestId)||projectSeen.has(x.requestId)||x.action!=='planning-inspect'||
+   if(!uuid(x.requestId)||projectSeen.has(x.requestId)||!['planning-inspect','planning-open'].includes(x.action)||
       !x.payload||!(typeof x.payload.editorId==='string'&&x.payload.editorId.length>0&&[...x.payload.editorId].every(ch=>ch>='0'&&ch<='9'))||
       typeof x.payload.boardFingerprint!=='string'||!x.payload.boardFingerprint||
       selectedSession||approvedForSyncState)return;
    projectSeen.add(x.requestId);working=true;
    try{
     const result=await onProjectVersionRequest({action:x.action,payload:x.payload,requestId:x.requestId});
-    if(result?.readOnly!==true||result.mondayWrites!==0||result.startEnabled!==false||
-       (result.boardId&&result.boardId!==boardId)||
-       !['START_NEXT','RESUME_DRAFT','CONTINUE_FINALIZATION','MANUAL_REVIEW',
-         'VERSION_LIMIT_REACHED'].includes(result.action))
-     throw Error('A read-only projektállapot eredménye nem igazolt.');
+    if(x.action==='planning-inspect'){
+     if(result?.readOnly!==true||result.mondayWrites!==0||result.startEnabled!==false||
+        (result.boardId&&result.boardId!==boardId)||
+        !['START_NEXT','RESUME_DRAFT','CONTINUE_FINALIZATION','MANUAL_REVIEW',
+          'VERSION_LIMIT_REACHED'].includes(result.action))
+      throw Error('A read-only projektállapot eredménye nem igazolt.');
+    }else{
+     if(result?.status!=='ACTIVE'||result.boardId!==boardId||
+        !isVersionedPlan(result.planVersion)||!uuid(result.sessionId)||
+        !Number.isSafeInteger(result.revision)||result.revision<0||
+        result.draft?.boardId!==boardId||
+        result.draft?.session?.sessionId!==result.sessionId||
+        result.draft?.session?.planVersion!==result.planVersion||
+        result.draft?.version!==result.revision||
+        !/^[a-f0-9]{64}$/.test(result.receipt?.sha256||'')||
+        !result.receipt?.eTag||result.mondayWrites!==0)
+      throw Error('A Vn DRAFT újranyitás eredménye nem igazolt.');
+     selectedSession={sessionId:result.sessionId,planVersion:result.planVersion,
+      revision:result.revision,sha256:result.receipt.sha256};
+    }
     emit('project-version-response',{requestId:x.requestId,action:x.action,result});
    }catch(error){
     emit('project-version-failed',{requestId:x.requestId,action:x.action,
