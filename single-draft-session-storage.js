@@ -41,7 +41,7 @@ const bytes=value=>new TextEncoder().encode(JSON.stringify(value,null,2)+'\n');
 export function createSingleDraftSessionStore({boardId,driveId,
  getAccessToken,getMeAccessToken=getAccessToken,fetcher=fetch,assertCurrent=()=>true,
  now=()=>new Date(),randomUUID=()=>crypto.randomUUID()}={}){
- requireValid(boardId==='5107075373'&&/^b![-_A-Za-z0-9]+$/.test(driveId||'')&&
+ requireValid(typeof boardId==='string'&&/^\d{5,20}$/.test(boardId)&&/^b![-_A-Za-z0-9]+$/.test(driveId||'')&&
   typeof getAccessToken==='function'&&typeof getMeAccessToken==='function'&&
   typeof fetcher==='function'&&
   typeof assertCurrent==='function'&&typeof now==='function'&&
