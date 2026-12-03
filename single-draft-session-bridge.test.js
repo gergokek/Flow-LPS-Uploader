@@ -6,13 +6,13 @@ const boardId='5107075373',
  nonce='11111111-1111-4111-8111-111111111111',
  sessionId='22222222-2222-4222-8222-222222222222',
  protocol='mflow-single-draft-session-v1';
-const ready=(onPilotRequest=async()=>{throw Error('No pilot');})=>{
+const ready=(onPilotRequest=async()=>{throw Error('No pilot');},onProjectVersionRequest=async()=>({action:'START_NEXT',status:'READY_TO_START',planVersion:3,boardId,readOnly:true,mondayWrites:0,startEnabled:false}))=>{
  let handler,revCalls=0,approvalCalls=0,syncCalls=0;
  const sent=[];
  const opener={postMessage:(payload,origin)=>sent.push({payload,origin})};
  const win={opener,location:{hash:'#mflow-session='+nonce+'&board='+boardId},
   addEventListener:(e,fn)=>handler=fn,removeEventListener:()=>{}};
- const bridge=attachSingleDraftSessionBridge({win,onPilotRequest,
+ const bridge=attachSingleDraftSessionBridge({win,onPilotRequest,onProjectVersionRequest,
   onSaveRevision:async({draft})=>{
    revCalls++;
    return {status:'SAVED',sessionId,revision:draft.version,
@@ -256,5 +256,29 @@ test('planning-begin is a single origin-bound operation and binds the verified n
  assert.equal(a.bridge.session()?.sessionId,session);
  await a.emit('v1-pilot-request',req);
  assert.equal(invoked,1);
+ a.bridge.close();
+});
+
+test('read-only project version inspection works without Approved V1 selection and is origin/replay bound',async()=>{
+ const received=[],a=ready(undefined,async request=>{
+  received.push(request);
+  return {action:'START_NEXT',status:'READY_TO_START',planVersion:3,boardId,
+   boardMatches:true,verifiedVersionCount:2,readOnly:true,mondayWrites:0,startEnabled:false};
+ });
+ a.emit('hello');
+ const request={requestId:'77777777-7777-4777-8777-777777777777',
+  action:'planning-inspect',payload:{editorId:'96423073',boardFingerprint:'fresh-full-board'}};
+ await a.emit('project-version-request',request,'https://forged.example');
+ assert.equal(received.length,0);
+ await a.emit('project-version-request',{...request,payload:{...request.payload,editorId:'not-numeric'}});
+ assert.equal(received.length,0);
+ await a.emit('project-version-request',request);
+ assert.equal(received.length,1);
+ assert.ok(a.sent.some(x=>x.payload.kind==='project-version-response'&&
+  x.payload.action==='planning-inspect'&&x.payload.result.planVersion===3&&
+  x.payload.result.mondayWrites===0));
+ await a.emit('project-version-request',request);
+ assert.equal(received.length,1);
+ assert.equal(a.bridge.approvedForSync(),false);
  a.bridge.close();
 });
