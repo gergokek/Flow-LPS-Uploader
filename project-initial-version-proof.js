@@ -9,7 +9,7 @@ const ok=(value,message)=>{if(!value)throw Error(message);};
 export function resolveInitialProjectState({
  boardId,approvedV0,versions=[],catalogComplete,boardFingerprintSha256
 }={}){
- ok(typeof boardId==='string'&&/^\\d{5,20}$/.test(boardId),
+ ok(typeof boardId==='string'&&/^\d{5,20}$/.test(boardId),
   'Invalid initial project board ID.');
  ok(catalogComplete===true&&Array.isArray(versions)&&versions.length===0,
   'V0 bootstrap is allowed only with a complete, empty version catalog.');
