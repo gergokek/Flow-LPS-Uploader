@@ -8,10 +8,13 @@ export function attachSingleDraftSessionBridge({win=window,
  onSaveRevision=async()=>{},onApprovePlan=async()=>{},
  onPrepareSync=async()=>{},onPilotRequest=async()=>{throw Error('V1 pilot is not connected.');},
  onVersionedApproval=async()=>{throw Error('V3 Approved Plan nincs bekotve.');},
- onVersionedSync=async()=>{throw Error('V3 Sync nincs bekotve.');},onStatus=()=>{}}={}){
+ onVersionedSync=async()=>{throw Error('V3 Sync nincs bekotve.');},
+ onProjectVersionRequest=async()=>{throw Error('Projektállapot-kérés nincs bekötve.');},
+ onStatus=()=>{}}={}){
  if(typeof onSaveRevision!=='function'||typeof onApprovePlan!=='function'||
     typeof onPrepareSync!=='function'||typeof onPilotRequest!=='function'||
     typeof onVersionedApproval!=='function'||typeof onVersionedSync!=='function'||
+    typeof onProjectVersionRequest!=='function'||
     typeof onStatus!=='function'||
     !win||typeof win.addEventListener!=='function')
   throw Error('Érvénytelen TEST munkamenet-átadás.');
@@ -23,7 +26,7 @@ export function attachSingleDraftSessionBridge({win=window,
  let origin=null,closed=false,selectedSession=null,working=false,
   approved=false,blocked=false,approvedForSyncState=null,syncPrepared=false,
   v3Approved=null;
- const pilotSeen=new Set();let pilotAheadUsed=false,pilotResultUsed=false;
+ const pilotSeen=new Set(),projectSeen=new Set();let pilotAheadUsed=false,pilotResultUsed=false;
  const emit=(kind,extras={})=>{
   if(closed||!origin||!win.opener)return false;
   try{win.opener.postMessage({protocol:SINGLE_DRAFT_PROTOCOL,
@@ -39,6 +42,27 @@ export function attachSingleDraftSessionBridge({win=window,
    origin=event.origin;emit('ready');onStatus('ready');return;
   }
   if(!origin||event.origin!==origin||working||blocked)return;
+  if(event.data.kind==='project-version-request'){
+   const x=event.data;
+   if(!uuid(x.requestId)||projectSeen.has(x.requestId)||x.action!=='planning-inspect'||
+      !x.payload||!/^\\d+$/.test(x.payload.editorId||'')||
+      typeof x.payload.boardFingerprint!=='string'||!x.payload.boardFingerprint||
+      selectedSession||approvedForSyncState)return;
+   projectSeen.add(x.requestId);working=true;
+   try{
+    const result=await onProjectVersionRequest({action:x.action,payload:x.payload,requestId:x.requestId});
+    if(result?.readOnly!==true||result.mondayWrites!==0||result.startEnabled!==false||
+       (result.boardId&&result.boardId!==boardId)||
+       !['START_NEXT','RESUME_DRAFT','CONTINUE_FINALIZATION','MANUAL_REVIEW',
+         'VERSION_LIMIT_REACHED'].includes(result.action))
+     throw Error('A read-only projektállapot eredménye nem igazolt.');
+    emit('project-version-response',{requestId:x.requestId,action:x.action,result});
+   }catch(error){
+    emit('project-version-failed',{requestId:x.requestId,action:x.action,
+     message:String(error?.message||error).slice(0,350)});
+   }finally{working=false;}
+   return;
+  }
   if(event.data.kind==='v1-pilot-request'&&approvedForSyncState&&(!selectedSession||(selectedSession.planVersion===2&&event.data.action?.startsWith('v2-flow-')))){
    const x=event.data;
    if(!uuid(x.requestId)||pilotSeen.has(x.requestId)||
