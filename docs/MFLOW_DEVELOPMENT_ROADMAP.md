@@ -172,3 +172,9 @@ A `project-initial-version-proof.js` read-only kapu megmarad, de most nincs tov�
 - Az app csak a teljesen visszaellenőrzött handoff után aktiválja a sync store/session kapcsolatot. Szinkronnyitásnál nincs Monday-írás; MANUAL_REVIEW_REQUIRED esetben automatikus újrapróbálás/írás tiltott.
 - Kódcommitok: `e4a81755` (Uploader store/handler), `038c34ef` (bridge/session binding). CI [#47090064274](https://github.com/gergokek/Flow-LPS-Uploader/actions/runs/47090064274) és [#47090082193](https://github.com/gergokek/Flow-LPS-Uploader/actions/runs/47090082193): SUCCESS.
 - A Flow páros workflow az aktuális Uploader SHA-ra van pinelve; külön TEST release és élő integrációs elfogadás nincs. Következő: célzott páros TEST acceptance, utána az új board V0→V3 fejlesztése.
+
+
+## 2026-12-03 – Approved Vn projektcsatorna regresszió
+- A `tests/versioned-bridge-vn.test.js` ellenőrzi, hogy Approved Vn közvetlen projektcsatornán, V1 kiválasztása nélkül nyílik újra; az app a verzióhoz kötött sync store-t és sessiont aktiválja, a bridge pedig ugyanahhoz az Approved hash-párhoz köti a Sync RPC-t.
+- Uploader CI [#47099298099](https://github.com/gergokek/Flow-LPS-Uploader/actions/runs/47099298099): SUCCESS. A paired Flow teljes CI [#47099030666](https://github.com/gergokek/Flow-LPS/actions/runs/47099030666) és V2→V5 synthetic lifecycle [#47099030821](https://github.com/gergokek/Flow-LPS/actions/runs/47099030821): SUCCESS.
+- Nincs deploy, TEST release vagy élő Monday/SharePoint adatírás; a következő elfogadási kapu a páros TEST telepítés és integrációs próba.
