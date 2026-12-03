@@ -875,7 +875,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
  }
  throw Error('Ismeretlen V1 pilot muvelet.');
 },onProjectVersionRequest:async({action,payload})=>{
- if(action!=='planning-inspect')throw Error('Ismeretlen projektallapot-muvelet.');
+ if(!['planning-inspect','planning-open'].includes(action))throw Error('Ismeretlen projektallapot-muvelet.');
  const account=msal.getAllAccounts()[0],boardId=projectBoard.value.trim(),opener=window.opener;
  const current=()=>testUi===true&&boardId==='5107075373'&&
   projectBoard.value.trim()===boardId&&!!account&&
@@ -886,15 +886,43 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
     typeof payload?.boardFingerprint!=='string'||!payload.boardFingerprint)
   throw Error('A read-only projektallapot-kapcsolat nem hitelesitheto.');
  const store=singleStoreFor(account,boardId);
- const state=await store.inspectVersionedPlanningState({
-  createdBy:account.homeAccountId,editorId:payload.editorId,
-  boardFingerprint:payload.boardFingerprint});
- if(!current()||state?.readOnly!==true||state.mondayWrites!==0||
-    state.startEnabled!==false)
-  throw Error('A Vn projektallapot nem teljes vagy a kapcsolat megvaltozott.');
- approvedV1SyncOutput.textContent='Aktualis projektallapot: '+state.action+
-  ', V'+(state.planVersion??'?')+'. Csak olvasas; Monday-iras: 0.';
- return {...state,boardId};
+ const args={createdBy:account.homeAccountId,editorId:payload.editorId,
+  boardFingerprint:payload.boardFingerprint};
+ if(action==='planning-inspect'){
+  const state=await store.inspectVersionedPlanningState(args);
+  if(!current()||state?.readOnly!==true||state.mondayWrites!==0||
+     state.startEnabled!==false)
+   throw Error('A Vn projektallapot nem teljes vagy a kapcsolat megvaltozott.');
+  approvedV1SyncOutput.textContent='Aktualis projektallapot: '+state.action+
+   ', V'+(state.planVersion??'?')+'. Csak olvasas; Monday-iras: 0.';
+  return {...state,boardId};
+ }
+ if(singleSession||singleSessionQueue||
+    !Number.isSafeInteger(payload.expectedPlanVersion)||
+    payload.expectedPlanVersion<3||payload.expectedPlanVersion>9999||
+    !Number.isSafeInteger(payload.expectedRevision)||payload.expectedRevision<0)
+  throw Error('Nincs igazolt Vn DRAFT vagy mar aktiv szerkesztesi munkamenet.');
+ const state=await store.planningActions.inspect(args);
+ if(!current()||state.action!=='RESUME_DRAFT'||
+    state.planVersion!==payload.expectedPlanVersion||
+    state.revision!==payload.expectedRevision||state.boardMatches!==true)
+  throw Error('Nincs igazolt, folytathato Vn DRAFT.');
+ const versionStore=store.versionedDraftForVersion(state.planVersion);
+ const report=await versionStore.inspect(args);
+ if(!current())throw Error('A SharePoint kapcsolat megvaltozott.');
+ const selected=await verifiedVersionedSelection(report);
+ if(selected.planVersion!==state.planVersion||selected.revision!==state.revision||
+    selected.draft.source!==payload.boardFingerprint)
+  throw Error('A Vn DRAFT nem egyezik a friss Monday-boarddal.');
+ const checked=await store.planningActions.inspect(args);
+ if(!current()||checked.action!==state.action||checked.planVersion!==state.planVersion||
+    checked.revision!==state.revision||checked.boardMatches!==true)
+  throw Error('A Vn munkamenet a megnyitas kozben megvaltozott.');
+ installV2EditorQueue(store,selected);
+ singleSyncStore=store;
+ approvedV1SyncOutput.textContent='Igazolt '+selected.versionLabel+
+  ' DRAFT ujranyitva: '+selected.receipt.name+'. Monday-iras: 0.';
+ return selected;
 },onStatus:state=>{
  if(state==='ready'){
   showAccount(msal.getAllAccounts()[0]||null);
