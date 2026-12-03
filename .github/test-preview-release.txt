@@ -25,3 +25,5 @@ Controlled Pages deployment retry after HTTP 500 in run 45652299925; application
 
 
 2026-12-03 paired Vx TEST preview release trigger. Build from feat/vx-auto-project-state and publish the TEST app under /test/ only; production root must remain byte-identical to main. Paired Flow TEST app release 47106505325 targets board 5109233675. This release marker authorizes no Monday or SharePoint project-data writes.
+
+2026-12-03 current TEST board bridge correction. Accept board 5109233675 via origin/nonce-bound opener; Uploader /test/ uses opener-provided board ID, legacy 5107075373 remains supported. No project data mutation on deploy.
