@@ -144,3 +144,9 @@ A felhasználó folytatást kért. A 2026-11-30-i PAUSED_BY_USER bejegyzést ez 
 Kilépési feltételek: üres új projekt → V0 bizonyíték → V1 read-only readiness → explicit indítás → V1 DRAFT resume; retry/reopen/duplikált mappa-fájl, V0 hiány vagy hash-eltérés esetén nincs új verzió és nincs Monday írás. Szintetikus tesztek és CI után a V3+ kétablakos regressziót is változatlanul futtatni kell. Valós projekt bootstrap külön elfogadási lépés; production és Monday sync nem érinthető.
 
 A következő fejlesztés ezért a V0→V1 indulás általánosítása. A korábbi V3+ fejlesztési eredmények meglétét és CI-jét újra ellenőrizni kell, mert a folytatáskor az Uploader `feat/vx-auto-project-state` branch HEAD-je `439ffadab6d78bb4bbdf7ec075e0795bcb6d3e78` volt; a korábbi későbbi állapotként említett commitok ezen a branch headen nem találhatók.
+
+
+## 2026-12-03 – C3.2a első kódlépés: read-only V0→V1 readiness
+- Új `project-initial-version-proof.js`: új projekthez csak teljesen üres és teljes katalógus, projekthez kötött ellenőrzött V0 Approved hash, valamint friss teljes Monday-board hash egyezése esetén ad `READY_TO_START / START_NEXT / V1` állapotot. Eltérés esetén blokkol; a modul deklaráltan read-only, Monday/SharePoint írása 0.
+- Új szintetikus tesztek: szabályos V1 readiness, board-eltérés, hiányos/nem üres katalógus, board-azonosító és V0 hash/verzió hibák. Uploader CI [47080936328](https://github.com/gergokek/Flow-LPS-Uploader/actions/runs/47080936328) SUCCESS.
+- Hatókör: ez az önálló readiness-kapu még nincs bekötve a futó Monday–Uploader projektfelismerésbe, és V1 create-only tároló/újraindítás-helyreállítás sincs kész. Nem jelenti azt, hogy az új projekt teljes V0→V1 folyamata már működik. Következő: a valós V0 Approved bizonyítékfeloldó és friss board-ellenőrző bekötése, majd V1 Session/manifest/claim/baseline create-only store és recovery, end-to-end szintetikus regresszióval.
