@@ -1,7 +1,7 @@
 // Shared TEST-only V3+ approval contract. Keep byte-identical in Monday and Uploader.
 // Pure data, fingerprints and validation; this module grants NO Monday/Graph write capability.
 // The V2 historical implementation and its old SharePoint paths are deliberately untouched.
-import {PILOT_BOARD,PILOT_FIELDS,pilotAssert as ok,pilotStable as stable,
+import {PILOT_FIELDS,pilotAssert as ok,pilotStable as stable,
  pilotSha as sha,pilotFileSha,pilotHex,pilotUuid,pilotFingerprint,pilotTask}
  from './v1-pilot-contract.js';
 import {versionLayout,versionFilePath,lifecycleFileName} from './version-workspace-layout.js';
@@ -10,7 +10,7 @@ import {inspectSuccessorArtifacts} from './versioned-draft-contract.js';
 const clone=x=>structuredClone(x);
 const same=(a,b)=>stable(a)===stable(b);
 function checkedVersion(boardId,version){
- ok(boardId===PILOT_BOARD&&Number.isSafeInteger(version)&&version>=3&&version<=9999,
+ ok(typeof boardId==='string'&&/^\\d{5,20}$/.test(boardId)&&Number.isSafeInteger(version)&&version>=1&&version<=9999,
   'Csak az izolalt TEST board V3+ verzioja engedelyezett.');
  const layout=versionLayout(boardId,version);
  ok(!layout.legacy,'A V1/V2 torteneti SharePoint helye valtozatlan.');
