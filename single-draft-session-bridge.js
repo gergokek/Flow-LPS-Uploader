@@ -45,7 +45,7 @@ export function attachSingleDraftSessionBridge({win=window,
   if(event.data.kind==='project-version-request'){
    const x=event.data;
    if(!uuid(x.requestId)||projectSeen.has(x.requestId)||x.action!=='planning-inspect'||
-      !x.payload||!/^\\d+$/.test(x.payload.editorId||'')||
+      !x.payload||!(typeof x.payload.editorId==='string'&&x.payload.editorId.length>0&&[...x.payload.editorId].every(ch=>ch>='0'&&ch<='9'))||
       typeof x.payload.boardFingerprint!=='string'||!x.payload.boardFingerprint||
       selectedSession||approvedForSyncState)return;
    projectSeen.add(x.requestId);working=true;
