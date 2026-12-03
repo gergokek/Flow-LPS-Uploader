@@ -16,7 +16,7 @@ export function attachSingleDraftSessionBridge({win=window,
   throw Error('Érvénytelen TEST munkamenet-átadás.');
  const p=new URLSearchParams((win.location.hash||'').replace(/^#/,''));
  const nonce=p.get('mflow-session'),boardId=p.get('board');
- if(!uuid(nonce)||!['5107075373','5109233675'].includes(boardId)||!win.opener)
+ if(!uuid(nonce)||typeof boardId!=='string'||!/^\d{5,20}$/.test(boardId)||!win.opener)
   return Object.freeze({active:false,ready:false,close:()=>{},
    selected:()=>false,approvedForSync:()=>false,saved:()=>false,failed:()=>false});
  let origin=null,closed=false,selectedSession=null,working=false,
