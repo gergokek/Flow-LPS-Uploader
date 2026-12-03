@@ -44,7 +44,7 @@ export function attachSingleDraftSessionBridge({win=window,
   if(!origin||event.origin!==origin||working||blocked)return;
   if(event.data.kind==='project-version-request'){
    const x=event.data;
-   if(!uuid(x.requestId)||projectSeen.has(x.requestId)||!['planning-inspect','planning-open','planning-consent','planning-begin'].includes(x.action)||
+   if(!uuid(x.requestId)||projectSeen.has(x.requestId)||!['planning-inspect','planning-open','planning-consent','planning-begin','planning-open-approved'].includes(x.action)||
       !x.payload||!(typeof x.payload.editorId==='string'&&x.payload.editorId.length>0&&[...x.payload.editorId].every(ch=>ch>='0'&&ch<='9'))||
       typeof x.payload.boardFingerprint!=='string'||!x.payload.boardFingerprint||
       selectedSession||approvedForSyncState)return;
@@ -65,6 +65,23 @@ export function attachSingleDraftSessionBridge({win=window,
         result.predecessorCompletionSha256!==x.payload.expectedPredecessorSha256||
         result.mondayWrites!==0||result.readOnly!==true)
       throw Error('A Vn indítási engedélye nem igazolt.');
+    }else if(x.action==='planning-open-approved'){
+     if(result?.status!=='APPROVED_V'+result.planVersion||result.boardId!==boardId||
+        !isVersionedPlan(result.planVersion)||result.planVersion!==x.payload.expectedPlanVersion||
+        !uuid(result.sessionId)||!Number.isSafeInteger(result.revision)||result.revision<0||
+        !/^[a-f0-9]{64}$/.test(result.sourceDraftSha256||'')||
+        result.receipt?.sha256!==result.sourceDraftSha256||
+        !/^[a-f0-9]{64}$/.test(result.approvedSha256||'')||
+        !/^[a-f0-9]{64}$/.test(result.approvalReceiptSha256||'')||
+        !['READY_TO_SYNC','READY_TO_CLOSE','MANUAL_REVIEW_REQUIRED',
+         'V'+result.planVersion+'_SYNC_COMPLETED'].includes(result.syncStatus)||
+        result.mondayWrites!==0)
+      throw Error('Az Approved Vn projektujranyitasi bizonyitek nem igazolt.');
+     selectedSession={sessionId:result.sessionId,planVersion:result.planVersion,
+      revision:result.revision,sha256:result.sourceDraftSha256};
+     approved=true;
+     v3Approved={approvedSha256:result.approvedSha256,
+      approvalReceiptSha256:result.approvalReceiptSha256};
     }else{
      if(result?.status!=='ACTIVE'||result.boardId!==boardId||
         !isVersionedPlan(result.planVersion)||!uuid(result.sessionId)||
