@@ -193,3 +193,11 @@ A `project-initial-version-proof.js` read-only kapu megmarad, de most nincs tov�
 - Cél board `5109233675`, view `62079846`; a view app-feature azonosítója `127885536`. Korábbi TEST app/version azonosítók: `12560827` / `19537785`; verzió státusza csak kiadás előtti preflight után tekinthető igazoltnak.
 - Uploader workflow commit `a849699`; Flow párja `a5386ca` és tesztfixture-frissítése `e15ace6`. Flow CI [47105345739](https://github.com/gergokek/Flow-LPS/actions/runs/47105345739) és Uploader CI [47105130403](https://github.com/gergokek/Flow-LPS-Uploader/actions/runs/47105130403) SUCCESS.
 - Nincs Pages deploy, Monday TEST release vagy Monday/SharePoint projektadat-írás. Következő: a két TEST workflow kézi indítása és a páros elfogadási próba; ezután indulhat az új board V0→V3 acceptance.
+
+
+## 2026-12-03 – Uploader Vx TEST preview sikeresen kiadva
+
+- A GitHub Actions oldalon a `Run workflow` gomb hiányzott, mert ez a workflow nem volt a default `main` ágon. A `main` módosítása helyett a már meglévő push triggert használtuk a `.github/test-preview-release.txt` fájl Vx ágon történő frissítésével.
+- Pages deploy run [47107739178](https://github.com/gergokek/Flow-LPS-Uploader/actions/runs/47107739178) **SUCCESS**: https://gergokek.github.io/Flow-LPS-Uploader/test/. A futás a `feat/vx-auto-project-state` ágat rakta a `/test/` útvonalra; a `main` buildet és a Pages gyökér fájljainak hash-eit változatlannak ellenőrizte. Uploader CI [47107739017](https://github.com/gergokek/Flow-LPS-Uploader/actions/runs/47107739017) **SUCCESS**.
+- A páros Flow TEST release [47106505325](https://github.com/gergokek/Flow-LPS/actions/runs/47106505325) **SUCCESS**, target board `5109233675`. Régi run [47106446808](https://github.com/gergokek/Flow-LPS/actions/runs/47106446808) a korábbi Vx előtti forrásból futott, de a későbbi Vx kiadás felülírta a közös TEST app célját.
+- Nincs main-merge, Live promotion vagy Monday/SharePoint projektadat-írás. Következő: a Vx páros acceptance a 5109233675 boardon; ezt követően V0→V3 acceptance az új boardon.
