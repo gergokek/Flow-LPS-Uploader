@@ -165,3 +165,10 @@ A `project-initial-version-proof.js` read-only kapu megmarad, de most nincs tov�
 - A hozzájárulás egyszer használatos permitet ad; az indítás előtt a Monday oldal friss teljes board snapshotot küld. Az Uploader újraellenőrzi a projektállapotot, permitet fogyaszt, majd a Vn.0 DRAFT-ot SHA/eTag alapján visszaolvassa. Bizonytalan írás után nincs automatikus újrapróbálás.
 - Uploader kódcommit: `e48fa103`. CI [#47088199088](https://github.com/gergokek/Flow-LPS-Uploader/actions/runs/47088199088): SUCCESS. A páros Flow workflow ehhez a commit SHA-hoz kötve.
 - Nem történt SharePoint/ Monday projektadat-írás, merge, TEST release vagy deploy. A Vn mentés/folytatás és jóváhagyási/szinkron útvonal teljes közvetlen bekötése még nyitott.
+
+
+## 2026-12-03 – Approved Vn projektcsatornás újranyitás
+- A közvetlen `planning-open-approved` route a board/Entra-azonos Uploader projekttárból újraellenőrzi a Vn Sync store állapotát, az Approved SHA-kat, a forrás-DRAFT nyugtát és a lezárt/problémás naplóláncot. Az Uploader bridge az Approved sessiont és a két approval hash-t a későbbi Sync RPC-hez köti.
+- Az app csak a teljesen visszaellenőrzött handoff után aktiválja a sync store/session kapcsolatot. Szinkronnyitásnál nincs Monday-írás; MANUAL_REVIEW_REQUIRED esetben automatikus újrapróbálás/írás tiltott.
+- Kódcommitok: `e4a81755` (Uploader store/handler), `038c34ef` (bridge/session binding). CI [#47090064274](https://github.com/gergokek/Flow-LPS-Uploader/actions/runs/47090064274) és [#47090082193](https://github.com/gergokek/Flow-LPS-Uploader/actions/runs/47090082193): SUCCESS.
+- A Flow páros workflow az aktuális Uploader SHA-ra van pinelve; külön TEST release és élő integrációs elfogadás nincs. Következő: célzott páros TEST acceptance, utána az új board V0→V3 fejlesztése.
