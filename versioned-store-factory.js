@@ -10,9 +10,9 @@ import {createVersionedSyncStore} from './versioned-sync-storage.js';
 import {lifecycleFileName} from './version-workspace-layout.js';
 
 const ok=(v,m)=>{if(!v)throw Error(m);};
-export function createVersionedStoreFactory({graphForVersion,inspectLegacyV2,inspectCatalog,
+export function createVersionedStoreFactory({boardId,graphForVersion,inspectLegacyV2,inspectCatalog,
  check=()=>{},now=()=>new Date(),randomUUID=()=>crypto.randomUUID()}={}){
- ok([graphForVersion,inspectLegacyV2,inspectCatalog,check,now,randomUUID].every(
+ ok(typeof boardId==='string'&&/^\\d{5,20}$/.test(boardId)&&\n  [graphForVersion,inspectLegacyV2,inspectCatalog,check,now,randomUUID].every(
   fn=>typeof fn==='function'),'Invalid Vn store factory dependencies.');
  const graphs=new Map(),stores=new Map();
  function graph(version){
@@ -25,7 +25,7 @@ export function createVersionedStoreFactory({graphForVersion,inspectLegacyV2,ins
   }
   return graphs.get(version);
  }
- const reader=createVersionedProjectReader({inspectLegacyV2,inspectCatalog,now,check,
+ const reader=createVersionedProjectReader({boardId,inspectLegacyV2,inspectCatalog,now,check,
   graphForVersion:version=>{const g=graph(version);return {read:g.read,list:g.list};}});
  async function predecessor(version,args){
   check();
