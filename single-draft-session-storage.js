@@ -563,10 +563,68 @@ export function createSingleDraftSessionStore({boardId,driveId,
  const nextVersion=v3.draft,v3Approval=v3.approval,v3Sync=v3.sync;
  // Existing V3 discovery remains unchanged during the staged integration.
  const v3Graph=graphForVersion(3);
+ async function listLegacyFolderArtifacts(folderName){
+  const response=await request(urlOf(folder(folderName))+'?$select=id,name,folder,parentReference');
+  if(response.status===404)return [];
+  requireValid(response.ok,'Legacy SharePoint mappa ellenorzes HTTP '+response.status);
+  const parent=await response.json();
+  requireValid(parent?.id&&parent.folder&&parent.parentReference?.driveId===driveId,
+   'Hibas legacy SharePoint mappa: '+folderName);
+  const out=[],seen=new Set();
+  let next=root+'/items/'+encodeURIComponent(parent.id)+
+   '/children?$select=id,name,file,folder&$top=200';
+  for(let page=0;next&&page<50;page++){
+   requireValid(next.startsWith(root+'/')&&!seen.has(next),
+    'Nem biztonsagos legacy SharePoint lapozas.');
+   seen.add(next);
+   const listed=await request(next.slice(root.length));
+   requireValid(listed.ok,'Legacy SharePoint fajllista HTTP '+listed.status);
+   const data=await listed.json();
+   requireValid(Array.isArray(data?.value),'Hibas legacy SharePoint fajllista.');
+   for(const item of data.value){
+    requireValid(item?.id&&typeof item.name==='string'&&(item.file||item.folder),
+     'Ervenytelen legacy SharePoint tartalom.');
+    out.push(item.name);
+   }
+   next=data['@odata.nextLink']||null;
+  }
+  requireValid(!next,'Nem teljes legacy SharePoint lapozas.');
+  return out;
+ }
+ async function hasLegacyProjectEvidence(){
+  const [drafts,approved,sync]=await Promise.all([
+   listLegacyFolderArtifacts('Draft-Plans'),
+   listLegacyFolderArtifacts('Approved-Plans'),
+   listLegacyFolderArtifacts('Sync-Status')
+  ]);
+  return drafts.length>0||approved.some(name=>name!==V0_NAME)||sync.length>0;
+ }
  async function inspectVersionedPlanningState(args={}){
   check();requirePlanningInspectionIdentity(args);
-  const result=await versionedStores.inspectCurrent(args);check();
-  return structuredClone({...result,checkedAt:now().toISOString(),readOnly:true,mondayWrites:0});
+  const legacy=await hasLegacyProjectEvidence();check();
+  if(legacy){
+   const result=await versionedStores.inspectCurrent(args);check();
+   return structuredClone({...result,checkedAt:now().toISOString(),readOnly:true,mondayWrites:0});
+  }
+  const v0=await readV0();check();
+  const catalog=await versionFolders.inspect({legacyVersions:[],storageMode:'VERSIONED'});check();
+  if(catalog.versions.length){
+   return Object.freeze({status:'BLOCKED',action:'MANUAL_REVIEW',
+    planVersion:catalog.versions.at(-1),revision:null,boardMatches:false,
+    reason:'A verziozott munkamenet bizonyitekainak teljes V0-alapu olvasasa meg nincs bekotve.',
+    preparedFolders:[...catalog.preparedFolders],storageMode:'VERSIONED',
+    readOnly:true,mondayWrites:0,startEnabled:false,
+    checkedAt:now().toISOString()});
+  }
+  const boardMatches=args.boardFingerprint===v0.value.sourceFingerprint;
+  return Object.freeze({status:boardMatches?'READY_TO_START':'BLOCKED',
+   action:boardMatches?'START_NEXT':'MANUAL_REVIEW',planVersion:1,revision:null,
+   boardMatches,predecessorVersion:0,
+   predecessorApprovedV0Sha256:v0.sha256,
+   reason:boardMatches?null:'A Monday-board nem egyezik az Approved V0 forrasallapotaval.',
+   verifiedVersionCount:0,preparedFolders:[...catalog.preparedFolders],
+   storageMode:'VERSIONED',readOnly:true,mondayWrites:0,startEnabled:false,
+   checkedAt:now().toISOString()});
  }
  async function inspectPlanningState({createdBy,editorId,boardFingerprint,
   onPhase=()=>{}}={}){
