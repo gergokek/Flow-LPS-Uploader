@@ -38,7 +38,7 @@ export function createVersionedDraftStore({version,inspectSource,read,list,creat
   guard();const evidence=await inspectSource(args);guard();
   const model=await sourceVerifier({predecessor:evidence,version,
    editorId:args.editorId,createdBy:args.createdBy,now:now().getTime()});
-  guard();ok(model?.version===version&&typeof model?.boardId==='string'&&/^\\d{5,20}$/.test(model.boardId)&&
+  guard();ok(model?.version===version&&typeof model?.boardId==='string'&&/^\d{5,20}$/.test(model.boardId)&&
    model.source?.planVersion===version-1&&model.editorId===args.editorId&&model.createdBy===args.createdBy,
    'A verzios DRAFT forrasa masik ciklushoz tartozik.');
   return {evidence,model};
