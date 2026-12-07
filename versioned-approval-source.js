@@ -6,7 +6,8 @@ import {readVersionedEvidence} from './versioned-evidence-reader.js';
 import {inspectVersionedApprovalSource} from './versioned-lineage-contract.js';
 export function createVersionedApprovalSource({boardId,version,inspectV2,inspectSource=inspectV2,
  read,list,now=()=>new Date(),check=()=>{}}={}){
- ok(typeof boardId==='string'&&/^\\d{5,20}$/.test(boardId)&&\n  isVersionedPlan(version)&&[inspectSource,read,list,now,check].every(fn=>typeof fn==='function'),
+ ok(typeof boardId==='string'&&/^\d{5,20}$/.test(boardId)&&
+  isVersionedPlan(version)&&[inspectSource,read,list,now,check].every(fn=>typeof fn==='function'),
   'Nem teljes a verzios jovahagyasi forras ellenorzo.');
  async function inspect({editorId,createdBy}={}){
   check();
