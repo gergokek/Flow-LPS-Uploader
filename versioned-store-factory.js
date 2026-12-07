@@ -56,7 +56,7 @@ export function createVersionedStoreFactory({boardId,graphForVersion,inspectLega
    readBoard:async args=>args.boardSnapshot};
   const draft=createVersionedDraftStore({...common,inspectSource,
    ensureFolders:g.ensureFolders,randomUUID,checkPinned:(args,m)=>pinPredecessor(version,args,m)});
-  const source=createVersionedApprovalSource({version,inspectSource,read:g.read,list:g.list,now,check});
+  const source=createVersionedApprovalSource({boardId,version,inspectSource,read:g.read,list:g.list,now,check});
   const checkPinned=async(args,m)=>{
    await pinPredecessor(version,args,m);
    for(const [folder,name,sha] of [
