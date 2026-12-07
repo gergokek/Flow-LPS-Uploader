@@ -30,7 +30,7 @@ async function fixture(){
    planVersion:2,sessionId:'11111111-1111-4111-8111-111111111111',
    revision:1,approvedSha256:h('a'),completionSha256:h('b'),
    completionBoardSha256:await pilotSha(fingerprint),sourceClaimSha256:h('d')}};
- const n=successorNames(3);
+ const n=successorNames(boardId,3);
  const claim=makeSuccessorClaim(m,{sessionId,createdAt});
  const artifacts={
   claim:await pair(claim,n.layout.session+'/'+n.claim),
