@@ -60,7 +60,7 @@ test('V3 approval source derives exactly one field delta and immutable version p
  const paths=versionedApprovalNames(boardId,3);
  assert.equal(paths.layout.approved,'Projects/5107075373/Versions/V0003/Approved');
  assert.equal(paths.ahead(12),'sync-v3-step-000012-ahead.json');
- assert.throws(()=>versionedApprovalNames(boardId,2));
+ assert.equal(versionedApprovalNames(boardId,2).version,2);
  assert.throws(()=>paths.result(0));
 });
 test('create, validate and inspect fully bound approval receipts without writes',async()=>{
