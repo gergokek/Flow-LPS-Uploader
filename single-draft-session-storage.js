@@ -609,7 +609,7 @@ export function createSingleDraftSessionStore({boardId,driveId,
   const v0=await readV0();check();
   const catalog=await versionFolders.inspect({legacyVersions:[],storageMode:'VERSIONED'});check();
   if(catalog.versions.length){
-   return Object.freeze({status:'BLOCKED',action:'MANUAL_REVIEW',
+   return Object.freeze({status:'BLOCKED',action:'MANUAL_REVIEW',boardId,
     planVersion:catalog.versions.at(-1),revision:null,boardMatches:false,
     reason:'A verziozott munkamenet bizonyitekainak teljes V0-alapu olvasasa meg nincs bekotve.',
     preparedFolders:[...catalog.preparedFolders],storageMode:'VERSIONED',
@@ -617,7 +617,7 @@ export function createSingleDraftSessionStore({boardId,driveId,
     checkedAt:now().toISOString()});
   }
   const boardMatches=args.boardFingerprint===v0.value.sourceFingerprint;
-  return Object.freeze({status:boardMatches?'READY_TO_START':'BLOCKED',
+  return Object.freeze({status:boardMatches?'READY_TO_START':'BLOCKED',boardId,
    action:boardMatches?'START_NEXT':'MANUAL_REVIEW',planVersion:1,revision:null,
    boardMatches,predecessorVersion:0,
    predecessorApprovedV0Sha256:v0.sha256,
