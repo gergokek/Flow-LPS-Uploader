@@ -52,7 +52,7 @@ export async function inspectLegacyV2Predecessor({predecessor,version,editorId,c
   taskCount:base.tasks.length,completedAt:final.document.createdAt};
 }
 export function makeSuccessorClaim(model,{sessionId,createdAt}){
- ok(isVersionedPlan(model?.version)&&typeof model.boardId==='string'&&/^\\d{5,20}$/.test(model.boardId)&&
+ ok(isVersionedPlan(model?.version)&&typeof model.boardId==='string'&&/^\d{5,20}$/.test(model.boardId)&&
   model.source?.planVersion===model.version-1&&pilotUuid(sessionId)&&sessionId!==model.source.sessionId&&
   validDate(createdAt,Date.now()),'Hibas V3 munkamenet-foglalas.');
  return {schemaVersion:1,format:'mflow-versioned-session',status:'ACTIVE',
