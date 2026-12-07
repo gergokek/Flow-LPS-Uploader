@@ -13,7 +13,7 @@ const catalog=items=>stable(items.map(({name,id,eTag})=>({name,id,eTag}))
 export async function readVersionedEvidence({
  boardId,version,read,list,check=()=>{},includeFinalization=true
 }={}){
- ok(typeof boardId==='string'&&/^\\d{5,20}$/.test(boardId)&&
+ ok(typeof boardId==='string'&&/^\d{5,20}$/.test(boardId)&&
   isVersionedPlan(version)&&[read,list,check].every(fn=>typeof fn==='function'),
   'Invalid versioned evidence reader.');
  const label='V'+version,layout=versionLayout(boardId,version);
