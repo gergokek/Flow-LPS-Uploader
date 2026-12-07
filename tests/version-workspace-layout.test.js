@@ -22,7 +22,7 @@ test('V3 and future versions route every artifact into one isolated version tree
  assert.equal(versionFilePath({boardId:b,version:v,kind:'approved',name:lifecycleFileName(v,'approved')}),layout.approved+'/approved-v3.json');
  assert.equal(versionFilePath({boardId:b,version:v,kind:'sync',name:lifecycleFileName(v,'ahead',1)}),layout.sync+'/sync-v3-step-000001-ahead.json');
  assert.equal(versionLayout(b,4).versionRoot,'Projects/'+b+'/Versions/V0004');
- const index=versionIndex(b,4);
+ const index=versionIndex(b,4,PROJECT_STORAGE_MODE.LEGACY_V1_V2);
  assert.equal(index.length,4);assert.deepEqual(index.map(x=>x.legacy),[true,true,false,false]);
 });
 test('input validation rejects directory traversals, namespacing collisions and invalid revisions',()=>{
