@@ -5,6 +5,7 @@ import {createVersionedStoreFactory} from '../versioned-store-factory.js';
 function setup(){
  let current=true;const calls=[];
  const factory=createVersionedStoreFactory({
+  boardId:'5107075373',
   graphForVersion:v=>{calls.push(['graph',v]);return {
    read:async()=>{throw Error('unexpected read');},
    list:async()=>{throw Error('unexpected list');},
