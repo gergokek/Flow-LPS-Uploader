@@ -12,7 +12,8 @@ import {lifecycleFileName} from './version-workspace-layout.js';
 const ok=(v,m)=>{if(!v)throw Error(m);};
 export function createVersionedStoreFactory({boardId,graphForVersion,inspectLegacyV2,inspectCatalog,
  check=()=>{},now=()=>new Date(),randomUUID=()=>crypto.randomUUID()}={}){
- ok(typeof boardId==='string'&&/^\\d{5,20}$/.test(boardId)&&\n  [graphForVersion,inspectLegacyV2,inspectCatalog,check,now,randomUUID].every(
+ ok(typeof boardId==='string'&&/^\d{5,20}$/.test(boardId)&&
+  [graphForVersion,inspectLegacyV2,inspectCatalog,check,now,randomUUID].every(
   fn=>typeof fn==='function'),'Invalid Vn store factory dependencies.');
  const graphs=new Map(),stores=new Map();
  function graph(version){
