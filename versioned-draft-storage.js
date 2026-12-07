@@ -1,4 +1,4 @@
-// V3 TEST successor session storage, create-only with verified restart.
+// Versioned TEST session storage, create-only with verified restart.
 // All file operations are injected; this module cannot call Monday/Graph itself.
 import {pilotAssert as ok,pilotStable as stable,pilotHex,pilotFileSha,pilotUuid,pilotFingerprint}
  from './v1-pilot-contract.js';
@@ -21,10 +21,9 @@ const wrap=(file,path)=>{
 const catalog=files=>stable(files.map(f=>({id:f.id,name:f.name,eTag:f.eTag}))
  .sort((a,b)=>a.name.localeCompare(b.name)));
 
-// The predecessor inspector validates Approved V2, its complete immutable
-// sync journal and terminal receipt. V4+ cannot be enabled without an equivalent
-// successor verifier, even though their storage paths are generic already.
-export function createVersionedDraftStore({version=3,inspectSource,read,list,create,
+// The selected plan version is supplied by the verified project state; this
+// store never chooses a version or falls back to a fixed default.
+export function createVersionedDraftStore({version,inspectSource,read,list,create,
  ensureFolders,readBoard,sourceVerifier=inspectPredecessor,
  now=()=>new Date(),randomUUID=()=>crypto.randomUUID(),
  check=()=>{},checkPinned=()=>{}}={}){
