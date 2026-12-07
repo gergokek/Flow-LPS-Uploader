@@ -10,7 +10,7 @@ import {inspectSuccessorArtifacts} from './versioned-draft-contract.js';
 const clone=x=>structuredClone(x);
 const same=(a,b)=>stable(a)===stable(b);
 function checkedVersion(boardId,version){
- ok(typeof boardId==='string'&&/^\\d{5,20}$/.test(boardId)&&Number.isSafeInteger(version)&&version>=1&&version<=9999,
+ ok(typeof boardId==='string'&&/^\d{5,20}$/.test(boardId)&&Number.isSafeInteger(version)&&version>=1&&version<=9999,
   'Csak az izolalt TEST board V3+ verzioja engedelyezett.');
  const layout=versionLayout(boardId,version);
  ok(!layout.legacy,'A V1/V2 torteneti SharePoint helye valtozatlan.');
