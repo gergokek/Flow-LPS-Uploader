@@ -35,7 +35,7 @@ function fixture({folders=[],missing=false,paginate=false,prepared=[]}={}){
 }
 test('legacy V1/V2 plus physical V3/V4 selects exact full sequence without file writes',async()=>{
  const f=fixture({folders:['V0004','V0003']});
- const proof=await f.catalog.inspect({legacyVersions:[1,2]});
+ const proof=await f.catalog.inspect({legacyVersions:[1,2],storageMode:'LEGACY_V1_V2'});
  assert.deepEqual(proof.versions,[1,2,3,4]);
  assert.equal(proof.paths[0].legacy,true);
  assert.equal(proof.paths[2].versionRoot,'Projects/5107075373/Versions/V0003');
@@ -44,34 +44,34 @@ test('legacy V1/V2 plus physical V3/V4 selects exact full sequence without file 
 });
 test('missing Versions directory is valid for legacy completed V1/V2 but not an invented V3',async()=>{
  const f=fixture({missing:true});
- assert.deepEqual((await f.catalog.inspect({legacyVersions:[1,2]})).versions,[1,2]);
+ assert.deepEqual((await f.catalog.inspect({legacyVersions:[1,2],storageMode:'LEGACY_V1_V2'})).versions,[1,2]);
 });
 test('a version gap, duplicate, alien folder or legacy overlay blocks',async()=>{
- await assert.rejects(fixture({folders:['V0004']}).catalog.inspect({legacyVersions:[1,2]}));
- await assert.rejects(fixture({folders:['V0003','V0003']}).catalog.inspect({legacyVersions:[1,2]}));
- await assert.rejects(fixture({folders:['misc']}).catalog.inspect({legacyVersions:[1,2]}));
- await assert.rejects(fixture({folders:['V0002']}).catalog.inspect({legacyVersions:[1,2]}));
+ await assert.rejects(fixture({folders:['V0004']}).catalog.inspect({legacyVersions:[1,2],storageMode:'LEGACY_V1_V2'}));
+ await assert.rejects(fixture({folders:['V0003','V0003']}).catalog.inspect({legacyVersions:[1,2],storageMode:'LEGACY_V1_V2'}));
+ await assert.rejects(fixture({folders:['misc']}).catalog.inspect({legacyVersions:[1,2],storageMode:'LEGACY_V1_V2'}));
+ await assert.rejects(fixture({folders:['V0002']}).catalog.inspect({legacyVersions:[1,2],storageMode:'LEGACY_V1_V2'}));
 });
 test('handles paginated Graph folder enumeration without skipping',async()=>{
  const x=fixture({folders:['V0003','V0004'],paginate:true});
- const proof=await x.catalog.inspect({legacyVersions:[1,2]});
+ const proof=await x.catalog.inspect({legacyVersions:[1,2],storageMode:'LEGACY_V1_V2'});
  assert.deepEqual(proof.versions,[1,2,3,4]);
 });
 test('refuses unverified or externally invented legacy references',async()=>{
- await assert.rejects(fixture().catalog.inspect({legacyVersions:[1,3]}));
- await assert.rejects(fixture().catalog.inspect({legacyVersions:[2,2]}));
+ await assert.rejects(fixture().catalog.inspect({legacyVersions:[1,3],storageMode:'LEGACY_V1_V2'}));
+ await assert.rejects(fixture().catalog.inspect({legacyVersions:[2,2],storageMode:'LEGACY_V1_V2'}));
 });
 
 test('fully empty prepared V3 is ignored as a session while remaining inspectable',async()=>{
  const f=fixture({folders:['V0003'],prepared:[3]});
- const x=await f.catalog.inspect({legacyVersions:[1,2]});
+ const x=await f.catalog.inspect({legacyVersions:[1,2],storageMode:'LEGACY_V1_V2'});
  assert.deepEqual(x.versions,[1,2]);assert.deepEqual(x.preparedFolders,[3]);
  assert.deepEqual(x.folderVersions,[]);
  assert.ok(f.seen.every(req=>req.method==='GET'));
 });
 test('an orphan evidence file cannot be silently classified as an empty prepared version',async()=>{
  const f=fixture({folders:['V0003']});
- const x=await f.catalog.inspect({legacyVersions:[1,2]});
+ const x=await f.catalog.inspect({legacyVersions:[1,2],storageMode:'LEGACY_V1_V2'});
  assert.deepEqual(x.versions,[1,2,3]);
  assert.deepEqual(x.preparedFolders,[]);
  // A separate full version inspector must now reject the missing/corrupt manifest.
