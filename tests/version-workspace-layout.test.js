@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {versionLayout,versionFilePath,versionFolder,versionIndex,draftFileName,
+import {PROJECT_STORAGE_MODE,versionLayout,versionFilePath,versionFolder,versionIndex,draftFileName,
  lifecycleFileName,makeVersionInfo} from '../version-workspace-layout.js';
 test('V1/V2 preserve exact historic paths and never invent a migrated location',()=>{
- const a=versionLayout('5107075373',1),b=versionLayout('5107075373',2);
+ const a=versionLayout('5107075373',1,PROJECT_STORAGE_MODE.LEGACY_V1_V2),b=versionLayout('5107075373',2,PROJECT_STORAGE_MODE.LEGACY_V1_V2);
  assert.equal(a.drafts,'Projects/5107075373/Draft-Plans');
  assert.equal(b.approved,'Projects/5107075373/Approved-Plans');
  assert.equal(b.sync,'Projects/5107075373/Sync-Status');
  assert.equal(a.manifest,null);assert.equal(b.versionRoot,null);
- assert.equal(versionFilePath({boardId:'5107075373',version:2,kind:'drafts',name:'draft-v2-r000001.json'}),'Projects/5107075373/Draft-Plans/draft-v2-r000001.json');
+ assert.equal(versionFilePath({boardId:'5107075373',version:2,kind:'drafts',name:'draft-v2-r000001.json',storageMode:PROJECT_STORAGE_MODE.LEGACY_V1_V2}),'Projects/5107075373/Draft-Plans/draft-v2-r000001.json');
 });
 test('V3 and future versions route every artifact into one isolated version tree',()=>{
  const b='5107075373',v=3,layout=versionLayout(b,v);
