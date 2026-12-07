@@ -13,7 +13,7 @@ export async function deriveCompletedSuccessor({report,version,editorId,createdB
   'The predecessor must be the immediately previous version.');
  const s=await inspectVersionedSyncCycle(report,now),m=s.model;
  ok(s.status===completedSyncStatus(version-1)&&s.remainingTaskCount===0&&
-  s.verifiedTaskCount===m.changedTaskCount&&typeof m.boardId==='string'&&/^\\d{5,20}$/.test(m.boardId)&&
+  s.verifiedTaskCount===m.changedTaskCount&&typeof m.boardId==='string'&&/^\d{5,20}$/.test(m.boardId)&&
   m.source?.planVersion===m.version-1&&pilotHex(m.source?.completionSha256)&&
   m.editorId===editorId&&m.createdBy===createdBy&&
   pilotUuid(m.sessionId)&&m.draft?.session?.sessionId===m.sessionId&&
