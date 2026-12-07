@@ -16,7 +16,7 @@ const clone=x=>structuredClone(x);
 export function createVersionedProjectReader({
  boardId,inspectLegacyV2,graphForVersion,inspectCatalog,now=()=>new Date(),check=()=>{}
 }={}){
- ok(typeof boardId==='string'&&/^\\d{5,20}$/.test(boardId)&&
+ ok(typeof boardId==='string'&&/^\d{5,20}$/.test(boardId)&&
   [inspectLegacyV2,graphForVersion,inspectCatalog,now,check].every(fn=>typeof fn==='function'),
   'Invalid Vn project reader dependencies.');
  async function catalog(){
