@@ -39,13 +39,13 @@ export function createVersionedDraftStore({version=3,inspectSource,read,list,cre
   guard();const evidence=await inspectSource(args);guard();
   const model=await sourceVerifier({predecessor:evidence,version,
    editorId:args.editorId,createdBy:args.createdBy,now:now().getTime()});
-  guard();ok(model?.version===version&&model?.boardId==='5107075373'&&
+  guard();ok(model?.version===version&&typeof model?.boardId==='string'&&/^\\d{5,20}$/.test(model.boardId)&&
    model.source?.planVersion===version-1&&model.editorId===args.editorId&&model.createdBy===args.createdBy,
    'A verzios DRAFT forrasa masik ciklushoz tartozik.');
   return {evidence,model};
  }
  async function scan(model){
-  guard();const n=successorNames(version);
+  guard();const n=successorNames(model.boardId,version);
   const [sessionFiles,draftFiles,approvedFiles,syncFiles]=await Promise.all([
    list(n.layout.session),list(n.layout.drafts),
    list(n.layout.approved),list(n.layout.sync)]);
@@ -137,7 +137,7 @@ export function createVersionedDraftStore({version=3,inspectSource,read,list,cre
    ok(!report.hasFreeze&&!report.hasApproval&&!report.hasClosure,
     'V3 jo vahagyas vagy lezaras alatt; DRAFT inditas tiltva.');
    if(report.status==='ACTIVE')return clone({...report,model:undefined,readOnly:false});
-   const n=successorNames(version);
+   const n=successorNames(model.boardId,version);
    // Folders can already exist, but a folder alone never allocates a session.
    await ensureFolders(model.boardId,version);guard();
    const fresh=await source(args);
