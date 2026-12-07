@@ -26,7 +26,7 @@ test('Vn factory keeps one store instance per version and never allocates files'
  assert.notEqual(a.sync,c.sync);
  assert.deepEqual([a.version,b.version,c.version],[3,4,5]);
  assert.deepEqual(calls,[['graph',3],['graph',4],['graph',5]]);
- assert.throws(()=>factory.forVersion(2),/Invalid Vn/);
+ assert.throws(()=>factory.forVersion(0),/Invalid Vn/);
  assert.throws(()=>factory.forVersion(10000),/Invalid Vn/);
  assert.throws(()=>factory.forVersion('4'),/Invalid Vn/);
 });
