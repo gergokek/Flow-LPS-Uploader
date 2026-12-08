@@ -24,7 +24,7 @@ async function wrap(document,folder,name){
   sha256:await pilotFileSha(document),path:folder+'/'+name,verification:'content-sha256-and-etag'}};
 }
 async function workspace(){
- const m=model(),names=successorNames(3);
+ const m=model(),names=successorNames(boardId,3);
  const claim=makeSuccessorClaim(m,{sessionId:'44444444-4444-4444-8444-444444444444',createdAt:now});
  const manifest=await wrap(makeSuccessorManifest(m,claim),names.layout.session,names.manifest);
  const c=await wrap(claim,names.layout.session,names.claim);

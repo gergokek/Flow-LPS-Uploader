@@ -1,5 +1,6 @@
 // An independent, visible Uploader confirmation for V3 Approved Plan.
 // No Monday writes; never authorizes automatically or from a postMessage flag.
+import {isVersionedPlan} from './versioned-cycle-version.js';
 const pending=new WeakSet();
 export function requestVersionedApprovalConsent({
  host,summary,isCurrent,win=globalThis.window,timeoutMs=300000
@@ -8,7 +9,7 @@ export function requestVersionedApprovalConsent({
  if(!doc?.createElement||typeof host.append!=='function'||
   typeof isCurrent!=='function'||pending.has(host)||!win?.setInterval||
   !Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>300000||
-  summary?.planVersion!==3||summary.status!=='DRAFT_READY'||
+  !isVersionedPlan(summary?.planVersion)||summary.status!=='DRAFT_READY'||
   !Number.isSafeInteger(summary.revision)||summary.revision<0||
   !Number.isSafeInteger(summary.changedTaskCount)||summary.changedTaskCount<0||
   !Number.isSafeInteger(summary.fieldChangeCount)||summary.fieldChangeCount<0||
@@ -23,7 +24,7 @@ export function requestVersionedApprovalConsent({
  section.setAttribute('role','region');
  section.setAttribute('aria-labelledby','versionedApprovalConsentTitle');
  title.id='versionedApprovalConsentTitle';title.tabIndex=-1;
- title.textContent='V3.'+summary.revision+' DRAFT veglegesitese - Uploader jovahagyas';
+ title.textContent='V'+summary.planVersion+'.'+summary.revision+' DRAFT veglegesitese - Uploader jovahagyas';
  explain.textContent=summary.changedTaskCount+' modositott feladat, '+
   summary.fieldChangeCount+' mezo. A forrast, az osszes DRAFT-reviziot es a teljes '+
   'TEST boardot fuggetlenul ellenorizzuk. Jo vahagyas utan a DRAFT zarolt lesz.';
@@ -32,7 +33,7 @@ export function requestVersionedApprovalConsent({
   'Barmilyen bizonytalan mentest kulon vissza kell ellenorizni. '+
   'A Monday-ablakban mar megadott megerosites nem helyettesiti ezt a jovahagyast.';
  approve.id='confirmVersionedApproval';approve.type='button';
- approve.textContent='Jovahagyom a V3.'+summary.revision+' Approved Plan mentest (0 Monday-iras)';
+ approve.textContent='Jovahagyom a V'+summary.planVersion+'.'+summary.revision+' Approved Plan mentest (0 Monday-iras)';
  cancel.id='cancelVersionedApproval';cancel.type='button';cancel.textContent='Megse';
  section.append(title,explain,detail,approve,cancel);
  pending.add(host);

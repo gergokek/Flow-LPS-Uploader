@@ -3,8 +3,8 @@
 // transport/display feedback, NEVER an authorization for Monday writes.
 export const SINGLE_DRAFT_PROTOCOL='mflow-single-draft-session-v1';
 const uuid=s=>typeof s==='string'&&/^[a-f0-9-]{36}$/i.test(s);
-const isVersionedPlan=v=>Number.isSafeInteger(v)&&v>=3&&v<=9999;
-export function attachSingleDraftSessionBridge({win=window,
+import {isVersionedPlan} from './versioned-cycle-version.js';
+export function attachSingleDraftSessionBridge({win=window,versionedOnly=false,testBoardId,
  onSaveRevision=async()=>{},onApprovePlan=async()=>{},
  onPrepareSync=async()=>{},onPilotRequest=async()=>{throw Error('V1 pilot is not connected.');},
  onVersionedApproval=async()=>{throw Error('V3 Approved Plan nincs bekotve.');},
@@ -20,7 +20,8 @@ export function attachSingleDraftSessionBridge({win=window,
   throw Error('Érvénytelen TEST munkamenet-átadás.');
  const p=new URLSearchParams((win.location.hash||'').replace(/^#/,''));
  const nonce=p.get('mflow-session'),boardId=p.get('board');
- if(!uuid(nonce)||!['5107075373','5109233675'].includes(boardId)||!win.opener)
+ if(!uuid(nonce)||!(versionedOnly ? /^\d{5,20}$/.test(testBoardId||'')&&boardId===testBoardId :
+  typeof boardId==='string'&&/^\d{5,20}$/.test(boardId))||!win.opener)
   return Object.freeze({active:false,ready:false,close:()=>{},
    selected:()=>false,approvedForSync:()=>false,saved:()=>false,failed:()=>false});
  let origin=null,closed=false,selectedSession=null,working=false,
@@ -103,7 +104,7 @@ export function attachSingleDraftSessionBridge({win=window,
    }finally{working=false;}
    return;
   }
-  if(event.data.kind==='v1-pilot-request'&&approvedForSyncState&&(!selectedSession||(selectedSession.planVersion===2&&event.data.action?.startsWith('v2-flow-')))){
+  if(!versionedOnly&&event.data.kind==='v1-pilot-request'&&approvedForSyncState&&(!selectedSession||(selectedSession.planVersion===2&&event.data.action?.startsWith('v2-flow-')))){
    const x=event.data;
    if(!uuid(x.requestId)||pilotSeen.has(x.requestId)||
       !['inspect','ahead','result','full-inspect','full-begin','full-reconcile','full-ahead','full-result','full-finish','v2-inspect','v2-begin','v2-open','v2-flow-inspect','v2-flow-begin','v2-flow-approve','v2-flow-ahead','v2-flow-result','v2-flow-finish','planning-inspect','planning-inspect-vn','planning-open','planning-consent','planning-begin','planning-open-v3-approved','planning-open-vn-approved'].includes(x.action)||
@@ -168,7 +169,7 @@ export function attachSingleDraftSessionBridge({win=window,
    }finally{working=false;}
    return;
   }
-  if(event.data.kind==='prepare-sync-checkpoint'&&approvedForSyncState&&!syncPrepared){
+  if(!versionedOnly&&event.data.kind==='prepare-sync-checkpoint'&&approvedForSyncState&&!syncPrepared){
    const x=event.data;
    if(!uuid(x.requestId)||x.expectedApprovedSha256!==approvedForSyncState.sha256||
       x.expectedSessionId!==approvedForSyncState.sessionId||
@@ -316,7 +317,7 @@ export function attachSingleDraftSessionBridge({win=window,
     emit('revision-failed',{requestId,message:String(error?.message||error).slice(0,300)});
     onStatus('blocked');
    }finally{working=false;}
-  }else if(event.data.kind==='approve-plan'&&selectedSession.planVersion===1){
+  }else if(!versionedOnly&&event.data.kind==='approve-plan'&&selectedSession.planVersion===1){
    const x=event.data;
    if(!uuid(x.requestId)||x.expectedSessionId!==selectedSession.sessionId||
       x.expectedRevision!==selectedSession.revision||
@@ -360,7 +361,7 @@ export function attachSingleDraftSessionBridge({win=window,
  try{win.opener.postMessage({protocol:SINGLE_DRAFT_PROTOCOL,
   kind:'ready',nonce,boardId},'*');}catch{/* User can retry opening. */}
  function selected(verified){
-  if(closed||!origin||working||approved||blocked||selectedSession||verified?.status!=='ACTIVE'||
+  if(versionedOnly||closed||!origin||working||approved||blocked||selectedSession||verified?.status!=='ACTIVE'||
      verified.boardId!==boardId||!uuid(verified.sessionId)||
      !Number.isSafeInteger(verified.revision)||verified.revision<0||
      verified.draft?.session?.sessionId!==verified.sessionId||
@@ -380,7 +381,7 @@ export function attachSingleDraftSessionBridge({win=window,
   return sent;
  }
  function approvedForSync(verified){
-  if(closed||!origin||working||blocked||selectedSession||
+  if(versionedOnly||closed||!origin||working||blocked||selectedSession||
      approvedForSyncState||verified?.status!=='APPROVED_V1_VERIFIED'||
      verified.boardId!==boardId||!uuid(verified.sessionId)||
      verified.planVersion!==1||verified.revision<1||

@@ -8,11 +8,10 @@ import {sha256,MAX_DRAFT_BYTES} from './single-draft-session-core.js';
 const blockedHosts=['.sharepoint.com','.sharepointonline.com','.sharepoint-df.com',
  '.1drv.com','.blob.core.windows.net'];
 const ok=(x,m)=>{if(!x)throw Error(m);};
-const board='5107075373';
-export function createVersionedGraphFiles({boardId=board,version=3,driveId,
+export function createVersionedGraphFiles({boardId,version,driveId,
  getAccessToken,fetcher=fetch,assertCurrent=()=>true}={}){
  const layout=versionLayout(boardId,version);
- ok(boardId===board&&isVersionedPlan(version)&&!layout.legacy&&
+ ok(typeof boardId==='string'&&/^\d{5,20}$/.test(boardId)&&isVersionedPlan(version)&&!layout.legacy&&
   /^b![-_A-Za-z0-9]+$/.test(driveId||'')&&
   [getAccessToken,fetcher,assertCurrent].every(x=>typeof x==='function'),
   'V3 Graph tarolo nincs megfeleloen beallitva.');

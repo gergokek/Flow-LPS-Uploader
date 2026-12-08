@@ -43,10 +43,10 @@ test('V3 sync cancel, expired connection or window close must reject permission'
   host:z.host,state:z.state,isCurrent:()=>true,win:z.win});
  z.close();await assert.rejects(last,/bezarult/);
 });
-test('V3 sync consent cannot authorize incomplete Approved, invalid proof or wrong board',async()=>{
+test('V3 sync consent cannot authorize incomplete Approved, invalid proof or an invalid board',async()=>{
  for(const patch of [
   {status:'MANUAL_REVIEW_REQUIRED'}, {generationSha256:'bad'},
-  {model:{boardId:'5107075374',version:3,revision:2,changedTaskCount:2}},
+  {model:{boardId:'invalid',version:3,revision:2,changedTaskCount:2}},
   {remainingTaskCount:2}
  ]){
   const f=setup();

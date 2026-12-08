@@ -16,7 +16,7 @@ test('Approved Vn routes bind to the selected version store and session',()=>{
 });
 
 test('the bridge accepts only a supported Vn and binds completion to that Vn',()=>{
- assert.match(bridge,/const isVersionedPlan=v=>Number\.isSafeInteger\(v\)&&v>=3&&v<=9999/);
+ assert.match(bridge,/import \{isVersionedPlan\}/);
  assert.match(bridge,/isVersionedPlan\(selectedSession\?\.planVersion\)/);
  assert.match(bridge,/result\.planVersion!==selectedSession\.planVersion/);
  assert.match(bridge,/V'\+r\.planVersion\+'_SYNC_COMPLETED/);

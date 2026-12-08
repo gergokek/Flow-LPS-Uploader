@@ -48,7 +48,7 @@ test('V3 approval cancellation, window close or changed identity never consents'
 });
 test('unverified revision, SHA or source cannot open approval UI',async()=>{
  for(const override of [{status:'APPROVAL_INCOMPLETE'},
-   {sourceDraftSha256:'bad'},{planVersion:2},{changedTaskCount:-1}]){
+   {sourceDraftSha256:'bad'},{planVersion:0},{changedTaskCount:-1}]){
   const x=fixture();
   await assert.rejects(requestVersionedApprovalConsent({
    host:x.host,summary:{...x.summary,...override},

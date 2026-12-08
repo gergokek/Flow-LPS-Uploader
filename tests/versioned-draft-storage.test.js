@@ -23,7 +23,7 @@ function data(){
 }
 function fixture({failAt='',boardChanged=false}={}){
  const files=new Map(),writes=[],model=data();let folders=0,boardReads=0;
- const deps={
+ const deps={boardId,version:3,
   version:3,inspectSource:async()=>({status:'V2_SYNC_COMPLETED'}),
   sourceVerifier:async()=>structuredClone(model),
   read:async path=>structuredClone(files.get(path)||null),
@@ -175,8 +175,8 @@ test('patch batch integrated: state-selected start -> verified V3.0 -> V3.1 -> r
 
 test('real gate and store: two approvals before fresh board and exactly one V3.0',async()=>{
  const x=fixture();
- const args={...x.args(),mondayConfirmed:true,boardSnapshot:x.model.base};
- const state={action:'START_NEXT',status:'READY_TO_START',planVersion:3,revision:null,readOnly:true,mondayWrites:0,verifiedVersionCount:2,boardMatches:true,predecessorCompletionSha256:x.model.source.completionSha256};
+ const args={...x.args(),boardId:x.model.boardId,expectedPlanVersion:3,mondayConfirmed:true,boardSnapshot:x.model.base};
+ const state={action:'START_NEXT',status:'READY_TO_START',boardId:x.model.boardId,planVersion:3,revision:null,readOnly:true,mondayWrites:0,verifiedVersionCount:2,boardMatches:true,predecessorCompletionSha256:x.model.source.completionSha256};
  const permit=createPlanningStartPermit();
  const proof=permit.issue({state,args,confirmed:true,isCurrent:()=>true});
  assert.equal(x.writes.length,0);

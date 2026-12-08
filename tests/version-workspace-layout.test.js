@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {versionLayout,versionFilePath,versionFolder,versionIndex,draftFileName,
  lifecycleFileName,makeVersionInfo} from '../version-workspace-layout.js';
 test('V1/V2 preserve exact historic paths and never invent a migrated location',()=>{
- const a=versionLayout('5107075373',1),b=versionLayout('5107075373',2);
+ const a=versionLayout('5107075373',1,'LEGACY_V1_V2'),b=versionLayout('5107075373',2,'LEGACY_V1_V2');
  assert.equal(a.drafts,'Projects/5107075373/Draft-Plans');
  assert.equal(b.approved,'Projects/5107075373/Approved-Plans');
  assert.equal(b.sync,'Projects/5107075373/Sync-Status');
  assert.equal(a.manifest,null);assert.equal(b.versionRoot,null);
- assert.equal(versionFilePath({boardId:'5107075373',version:2,kind:'drafts',name:'draft-v2-r000001.json'}),'Projects/5107075373/Draft-Plans/draft-v2-r000001.json');
+ assert.equal(versionFilePath({boardId:'5107075373',version:2,kind:'drafts',name:'draft-v2-r000001.json',storageMode:'LEGACY_V1_V2'}),'Projects/5107075373/Draft-Plans/draft-v2-r000001.json');
 });
 test('V3 and future versions route every artifact into one isolated version tree',()=>{
  const b='5107075373',v=3,layout=versionLayout(b,v);
@@ -22,7 +22,7 @@ test('V3 and future versions route every artifact into one isolated version tree
  assert.equal(versionFilePath({boardId:b,version:v,kind:'approved',name:lifecycleFileName(v,'approved')}),layout.approved+'/approved-v3.json');
  assert.equal(versionFilePath({boardId:b,version:v,kind:'sync',name:lifecycleFileName(v,'ahead',1)}),layout.sync+'/sync-v3-step-000001-ahead.json');
  assert.equal(versionLayout(b,4).versionRoot,'Projects/'+b+'/Versions/V0004');
- const index=versionIndex(b,4);
+ const index=versionIndex(b,4,'LEGACY_V1_V2');
  assert.equal(index.length,4);assert.deepEqual(index.map(x=>x.legacy),[true,true,false,false]);
 });
 test('input validation rejects directory traversals, namespacing collisions and invalid revisions',()=>{

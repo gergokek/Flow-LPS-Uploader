@@ -311,7 +311,7 @@ test('planning-open binds an active Vn DRAFT without Approved V1 selection',asyn
 test('current TEST board is admitted while unknown board IDs are rejected',()=>{
  const a=ready();a.emit('hello');assert.equal(a.bridge.ready(),true);a.bridge.close();
  const badWindow={opener:{},location:{hash:'#mflow-session='+nonce+'&board=9999999999'},addEventListener(){},removeEventListener(){}};
- const bad=attachSingleDraftSessionBridge({win:badWindow});
+ const bad=attachSingleDraftSessionBridge({win:badWindow,versionedOnly:true,testBoardId:boardId});
  assert.equal(bad.active,false);
 });
 

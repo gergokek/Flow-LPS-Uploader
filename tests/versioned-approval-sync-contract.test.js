@@ -30,7 +30,7 @@ async function fixture(){
    planVersion:2,sessionId:'11111111-1111-4111-8111-111111111111',
    revision:1,approvedSha256:h('a'),completionSha256:h('b'),
    completionBoardSha256:await pilotSha(fingerprint),sourceClaimSha256:h('d')}};
- const n=successorNames(3);
+ const n=successorNames(boardId,3);
  const claim=makeSuccessorClaim(m,{sessionId,createdAt});
  const artifacts={
   claim:await pair(claim,n.layout.session+'/'+n.claim),
@@ -60,7 +60,7 @@ test('V3 approval source derives exactly one field delta and immutable version p
  const paths=versionedApprovalNames(boardId,3);
  assert.equal(paths.layout.approved,'Projects/5107075373/Versions/V0003/Approved');
  assert.equal(paths.ahead(12),'sync-v3-step-000012-ahead.json');
- assert.throws(()=>versionedApprovalNames(boardId,2));
+ assert.equal(versionedApprovalNames(boardId,2).layout.versionRoot,'Projects/'+boardId+'/Versions/V0002');
  assert.throws(()=>paths.result(0));
 });
 test('create, validate and inspect fully bound approval receipts without writes',async()=>{

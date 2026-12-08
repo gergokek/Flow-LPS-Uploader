@@ -4,14 +4,14 @@ import {createVersionedStoreFactory} from '../versioned-store-factory.js';
 
 function setup(){
  let current=true;const calls=[];
- const factory=createVersionedStoreFactory({
+ const factory=createVersionedStoreFactory({boardId:'5109233675',
   graphForVersion:v=>{calls.push(['graph',v]);return {
    read:async()=>{throw Error('unexpected read');},
    list:async()=>{throw Error('unexpected list');},
    create:async()=>{throw Error('unexpected create');},
    ensureFolders:async()=>{throw Error('unexpected folder create');}
   };},
-  inspectLegacyV2:async()=>{throw Error('unexpected legacy read');},
+  readApprovedV0:async()=>{throw Error('unexpected legacy read');},
   inspectCatalog:async()=>{calls.push(['catalog']);return {complete:false};},
   check:()=>{if(!current)throw Error('connection changed');}
  });
@@ -25,7 +25,7 @@ test('Vn factory keeps one store instance per version and never allocates files'
  assert.notEqual(a.sync,c.sync);
  assert.deepEqual([a.version,b.version,c.version],[3,4,5]);
  assert.deepEqual(calls,[['graph',3],['graph',4],['graph',5]]);
- assert.throws(()=>factory.forVersion(2),/Invalid Vn/);
+ assert.throws(()=>factory.forVersion(0),/Invalid Vn/);
  assert.throws(()=>factory.forVersion(10000),/Invalid Vn/);
  assert.throws(()=>factory.forVersion('4'),/Invalid Vn/);
 });

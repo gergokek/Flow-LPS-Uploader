@@ -40,9 +40,14 @@ jobs:
         with:
           node-version: '22'
       - name: Verify both sources without any Graph or Monday writes
+        env:
+          VITE_MFLOW_TEST_BOARD_ID: ${{ vars.MFLOW_TEST_BOARD_ID }}
+          VITE_MFLOW_TEST_SHAREPOINT_DRIVE_ID: ${{ vars.MFLOW_TEST_SHAREPOINT_DRIVE_ID }}
         run: |
           cd site-main && npm install --no-audit --no-fund && npm test && npm run build
           cd ../site-test && npm install --no-audit --no-fund && npm test
+          [[ "$VITE_MFLOW_TEST_BOARD_ID" =~ ^[0-9]{5,20}$ ]] || { echo 'Set MFLOW_TEST_BOARD_ID for the isolated Uploader preview.'; exit 1; }
+          [[ -n "$VITE_MFLOW_TEST_SHAREPOINT_DRIVE_ID" ]] || { echo 'Set MFLOW_TEST_SHAREPOINT_DRIVE_ID for the isolated Uploader preview.'; exit 1; }
           VITE_MFLOW_TEST_PREVIEW=1 npm run build -- --base=/Flow-LPS-Uploader/test/
       - name: Assemble existing main unchanged and isolated /test/
         shell: bash

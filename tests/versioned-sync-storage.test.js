@@ -69,7 +69,7 @@ async function fixture({lost='',drift=false}={}){
   mutationValuesSha256:h('f'),userConfirmed:true,
   mondayConfirmed:true,uploaderConfirmed:true});
  writes.length=0;
- const deps={inspectModel:async()=>m,read:async path=>structuredClone(files.get(path)||null),
+ const deps={boardId,version:3,inspectModel:async()=>m,read:async path=>structuredClone(files.get(path)||null),
   list:async dir=>[...files.entries()].filter(([path])=>path.startsWith(dir+'/'))
    .map(([,v])=>({id:v.id,name:v.name,eTag:v.eTag})),
   create:write,readBoard:async()=>structuredClone(current),

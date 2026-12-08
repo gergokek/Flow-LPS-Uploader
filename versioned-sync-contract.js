@@ -1,6 +1,6 @@
 // Immutable V3+ sync journal and full-board completion contract. Shared source.
 // No Graph or Monday side effects. V4 use requires independently verified source.
-import {PILOT_BOARD,pilotAssert as ok,pilotStable as stable,
+import {pilotAssert as ok,pilotStable as stable,
  pilotSha as sha,pilotHex,pilotUuid} from './v1-pilot-contract.js';
 import {isVersionedPlan,completedSyncStatus} from './versioned-cycle-version.js';
 import {checkVersionedApprovalFile,inspectVersionedApprovalState,
@@ -19,7 +19,7 @@ const matches=(doc,fields)=>Object.entries(fields).every(([k,v])=>eq(doc?.[k],v)
 
 export function requireVersionedSyncBoard(args,state,now=Date.now()){
  const m=state?.model;
- ok(m?.boardId===PILOT_BOARD&&isVersionedPlan(m.version)&&
+ ok(typeof m?.boardId==='string'&&/^\d{5,20}$/.test(m.boardId)&&isVersionedPlan(m.version)&&
   args?.editorId===m.editorId&&args.createdBy===m.createdBy&&
   args.expectedSessionId===m.sessionId&&args.expectedRevision===m.revision&&
   args.expectedDraftSha256===m.sourceDraftSha256&&
@@ -91,7 +91,7 @@ export async function versionedSyncGeneration(report){
 }
 export async function inspectVersionedSyncCycle(report,now=Date.now()){
  const {model:m,freeze,approved,approval,records,final}=report||{};
- ok(isVersionedPlan(m?.version)&&m.boardId===PILOT_BOARD&&
+ ok(isVersionedPlan(m?.version)&&typeof m.boardId==='string'&&/^\d{5,20}$/.test(m.boardId)&&
   Array.isArray(records)&&records.length<=m.changedTaskCount&&
   final!==undefined&&freeze!==undefined&&approved!==undefined&&approval!==undefined,
   'A V3 teljes szinkronnaplo nem vizsgalhato.');

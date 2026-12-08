@@ -7,13 +7,14 @@ import {isVersionedPlan,draftRevisionPattern,syncStepPattern}
  from './versioned-cycle-version.js';
 import {versionLayout,versionFilePath,draftFileName,lifecycleFileName}
  from './version-workspace-layout.js';
-const boardId='5107075373',clone=x=>structuredClone(x);
+const clone=x=>structuredClone(x);
 const catalog=items=>stable(items.map(({name,id,eTag})=>({name,id,eTag}))
  .sort((a,b)=>a.name.localeCompare(b.name)));
 export async function readVersionedEvidence({
- version,read,list,check=()=>{},includeFinalization=true
+ boardId,version,read,list,check=()=>{},includeFinalization=true
 }={}){
- ok(isVersionedPlan(version)&&[read,list,check].every(fn=>typeof fn==='function'),
+ ok(typeof boardId==='string'&&/^\d{5,20}$/.test(boardId)&&
+  isVersionedPlan(version)&&[read,list,check].every(fn=>typeof fn==='function'),
   'Invalid versioned evidence reader.');
  const label='V'+version,layout=versionLayout(boardId,version);
  const kinds=['session','drafts','approved','sync'];

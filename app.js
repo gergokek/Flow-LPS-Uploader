@@ -11,6 +11,7 @@ import {createPlanningStartPermit} from './planning-start-permit.js';
 import {requestVersionedApprovalConsent} from './versioned-approval-consent-ui.js';
 import {requestVersionedSyncConsent} from './versioned-sync-consent-ui.js';
 import {createImmutableDraftQueue} from './single-draft-write-queue.js';
+import {isVersionedPlan} from './versioned-cycle-version.js';
 import {attachSingleDraftSessionBridge} from './single-draft-session-bridge.js';
 import {attachDraftHandoff} from './draft-handoff-receiver.js';
 import {listStoredDraftVersions,loadStoredDraftVersion} from './sharepoint-version-picker.js';
@@ -40,15 +41,19 @@ const tenantId='816099a1-2aff-441c-b4ef-9c3a405ac2fa';
 // The separate /test/ preview uses the existing registered SPA callback.
 // The registered production callback is unchanged, while app assets remain isolated.
 const testUi=import.meta.env.VITE_MFLOW_TEST_PREVIEW==='1';
+const testBoardId=import.meta.env.VITE_MFLOW_TEST_BOARD_ID||'';
+const testDriveId=import.meta.env.VITE_MFLOW_TEST_SHAREPOINT_DRIVE_ID||'';
 if(testUi)document.body.classList.add('current-planning-test');
 const redirectUri=new URL(testUi?'../redirect.html':'./redirect.html',window.location.href).href;
 const button=document.querySelector('#login');
 const status=document.querySelector('#authResult');
+if(testUi&&(!/^\d{5,20}$/.test(testBoardId)||!testDriveId))
+ status.textContent='Hianyzik a TEST board vagy a SharePoint tarolo beallitasa.';
 const graphButton=document.querySelector('#checkSharePoint');
 const graphResult=document.querySelector('#sharePointResult');
 const driveId='b!YBiCN3mDjkCA0zlGakoS1F6FNi-WzO5Ip7eBTLppUVCRBefvaJ27TYm2xryC37MY';
 const projectBoard=document.querySelector('#projectBoardId');
-if(testUi){const linkedBoard=new URLSearchParams(location.hash.replace(/^#/,'')).get('board');if(['5107075373','5109233675'].includes(linkedBoard))projectBoard.value=linkedBoard;}
+if(testUi){const linkedBoard=new URLSearchParams(location.hash.replace(/^#/,'')).get('board');projectBoard.value=linkedBoard===testBoardId&&/^\d{5,20}$/.test(testBoardId)?linkedBoard:'';projectBoard.readOnly=true;}
 const projectSetup=document.querySelector('#setupProject');
 const projectResult=document.querySelector('#projectResult');
 const versionFoldersButton=document.querySelector('#setupVersionFolders');
@@ -83,7 +88,7 @@ function showAccount(account){
  createSingleDraft.disabled=testUi||!account||!connected||!!singleSession||projectBoard.value.trim()!=='5107075373';
  resumeSingleDraft.disabled=testUi||!account||!connected||!!singleSession||projectBoard.value.trim()!=='5107075373';
  inspectApprovedV1Button.disabled=!account||!connected||!!singleSession||!!singleSyncSelected||syncInspectBusy||projectBoard.value.trim()!=='5107075373';
- inspectApprovedV1Button.hidden=testUi&&!!singleSyncSelected;
+ inspectApprovedV1Button.hidden=testUi;
  draftSaveButton.disabled=!account||!draftTransferText;
  editedSave.disabled=!account||!editedDraftText;
  if(!account){status.textContent='Nincs aktív Microsoft-bejelentkezés. A próba nem kér SharePoint-jogosultságot.';return;}
@@ -322,7 +327,7 @@ v3InventoryButton.addEventListener('click',async()=>{
 // direct Monday writes. Existing legacy tests remain available separately.
 let singleSession=null,singleSessionQueue=null,singleStore=null,singleBusy=false;
 let singleSyncStore=null,singleSyncSelected=null,syncInspectBusy=false,syncPrepareBlocked=false;
-const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,sessionId})=>{
+const singleBridge=attachSingleDraftSessionBridge({versionedOnly:testUi,testBoardId,onSaveRevision:async({draft,sessionId})=>{
  if(!singleSession||!singleSessionQueue||singleSession.sessionId!==sessionId||
     singleSessionQueue.state().blocked||
     draft.version!==singleSessionQueue.state().nextRevision+1)
@@ -381,12 +386,12 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   approvalStore=Number.isSafeInteger(selected?.planVersion)?store?.versionedApprovalForVersion(selected.planVersion):null;
  const current=()=>testUi===true&&!!account&&!!approvalStore&&
   store===singleSyncStore&&queue===singleSessionQueue&&
-  selected===singleSession&&Number.isSafeInteger(selected?.planVersion)&&selected.planVersion>=3&&
+  selected===singleSession&&isVersionedPlan(selected?.planVersion)&&
   selected.sessionId===request.expectedSessionId&&
   selected.revision===request.expectedRevision&&
   selected.receipt?.sha256===request.expectedDraftSha256&&
   queue?.state().canApprove===true&&
-  projectBoard.value.trim()==='5107075373'&&
+  projectBoard.value.trim()===testBoardId&&selected.boardId===testBoardId&&
   msal.getAllAccounts()[0]?.homeAccountId===createdBy&&
   msal.getAllAccounts()[0]?.tenantId===account.tenantId&&
   singleBridge.active&&singleBridge.ready()&&opener&&!opener.closed&&
@@ -420,7 +425,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
     request.expectedGenerationSha256!==report.generationSha256||
     request.expectedPredecessorSha256!==report.predecessorCompletionSha256||
     request.boardFingerprintSha256!==report.sourceBoardSha256||
-    request.boardSnapshot?.id!=='5107075373')
+    request.boardSnapshot?.id!==selected.boardId)
   throw Error('Nincs friss, egyezo Vn jovahagyasi engedely.');
  const summary=summarize(report);
  const accepted=await requestVersionedApprovalConsent({
@@ -437,7 +442,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
  singleSession={...selected,status:'APPROVED_V'+selected.planVersion};
  approvedV1SyncOutput.textContent='Approved V'+selected.planVersion+' SharePoint nyugtak ellenorizve. '+
   'Allapot: '+done.state.status+'. Monday-iras: 0. '+ 
-  'A V3 szinkronmotor meg nem aktiv.';
+  'A szinkron kulon jovahagyassal indithato.';
  return summarize(done);
 },onVersionedSync:async request=>{
  const account=msal.getAllAccounts()[0],store=singleSyncStore,
@@ -446,11 +451,11 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   syncStore=Number.isSafeInteger(selected?.planVersion)?store?.versionedSyncForVersion(selected.planVersion):null;
  const current=()=>testUi===true&&!!account&&!!syncStore&&
   store===singleSyncStore&&selected===singleSession&&
-  Number.isSafeInteger(selected?.planVersion)&&selected.planVersion>=3&&selected.status==='APPROVED_V'+selected.planVersion&&
+  isVersionedPlan(selected?.planVersion)&&selected.status==='APPROVED_V'+selected.planVersion&&
   selected.sessionId===request.expectedSessionId&&
   selected.revision===request.expectedRevision&&
   selected.receipt?.sha256===request.expectedDraftSha256&&
-  projectBoard.value.trim()==='5107075373'&&
+  projectBoard.value.trim()===testBoardId&&selected.boardId===testBoardId&&
   singleBridge.active&&singleBridge.ready()&&opener&&!opener.closed&&
   opener===window.opener&&
   singleBridge.v3Approved()?.approvedSha256===request.expectedApprovedSha256&&
@@ -466,7 +471,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   if(!current()||r.state.model.sessionId!==selected.sessionId||
      r.state.approvedSha256!==request.expectedApprovedSha256)
    throw Error('A Vn naplok nem a kapcsolt Approved Planhez tartoznak.');
-  approvedV1SyncOutput.textContent='V3 szinkron naplok: '+r.state.status+
+  approvedV1SyncOutput.textContent='V'+selected.planVersion+' szinkronnaplok: '+r.state.status+
    '; igazolt: '+r.state.verifiedTaskCount+
    '; hatralevo: '+r.state.remainingTaskCount+'.';
   return r;
@@ -500,9 +505,9 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
  const r=await flow[request.action](args);
  if(!current())throw Error('Megszakadt V3 szinkronkapcsolat.');
  approvedV1SyncOutput.textContent=request.action==='ahead'?
-  'V3 elonaplo igazolt: '+r.document.taskId+'. Egy irasi kiserlet engedelyezett.':
-  request.action==='result'?'V3 visszaolvasas naplo: '+r.document.status+'.':
-  'V3 TELJES SZINKRON LEZARVA. SHA-256: '+r.receipt.sha256+'.';
+  'V'+selected.planVersion+' elonaplo igazolt: '+r.document.taskId+'. Egy irasi kiserlet engedelyezett.':
+  request.action==='result'?'V'+selected.planVersion+' visszaolvasas naplo: '+r.document.status+'.':
+  'V'+selected.planVersion+' teljes szinkron lezarva. SHA-256: '+r.receipt.sha256+'.';
  return r;
 },onPilotRequest:async request=>{
  const account=msal.getAllAccounts()[0];
@@ -879,7 +884,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
 },onProjectVersionRequest:async({action,payload})=>{
  if(!['planning-inspect','planning-open','planning-consent','planning-begin','planning-open-approved'].includes(action))throw Error('Ismeretlen projektallapot-muvelet.');
  const account=msal.getAllAccounts()[0],boardId=projectBoard.value.trim(),opener=window.opener;
- const current=()=>testUi===true&&['5107075373','5109233675'].includes(boardId)&&
+ const current=()=>testUi===true&&!!testDriveId&&boardId===testBoardId&&/^\d{5,20}$/.test(boardId)&&
   projectBoard.value.trim()===boardId&&!!account&&
   msal.getAllAccounts()[0]?.homeAccountId===account.homeAccountId&&
   msal.getAllAccounts()[0]?.tenantId===account.tenantId&&
@@ -887,8 +892,8 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
  if(!current()||!/^[0-9]+$/.test(payload?.editorId||'')||
     typeof payload?.boardFingerprint!=='string'||!payload.boardFingerprint)
   throw Error('A read-only projektallapot-kapcsolat nem hitelesitheto.');
- const store=singleStoreFor(account,boardId);
- const args={createdBy:account.homeAccountId,editorId:payload.editorId,
+ const store=singleStoreFor(account,boardId,true);
+ const args={boardId,createdBy:account.homeAccountId,editorId:payload.editorId,
   boardFingerprint:payload.boardFingerprint};
  if(action==='planning-inspect'){
   const state=await store.inspectVersionedPlanningState(args);
@@ -901,8 +906,7 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
  }
  if(action==='planning-open-approved'){
   if(singleSession||singleSessionQueue||
-     !Number.isSafeInteger(payload.expectedPlanVersion)||
-     payload.expectedPlanVersion<3||payload.expectedPlanVersion>9999)
+     !isVersionedPlan(payload.expectedPlanVersion))
    throw Error('Nincs szabad, tamogatott Approved Vn projektkapcsolat.');
   const currentState=await store.planningActions.inspect(args);
   if(!current()||currentState.action!=='CONTINUE_FINALIZATION'||
@@ -939,9 +943,9 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
    ' es teljes Vn sync-naplolanc visszaellenorizve. Monday-iras: 0.';
   return handoff;
  }
+ if(['planning-consent','planning-begin'].includes(action)){
  if(singleSession||singleSessionQueue||
-    !Number.isSafeInteger(payload.expectedPlanVersion)||
-    payload.expectedPlanVersion<3||payload.expectedPlanVersion>9999||
+    !isVersionedPlan(payload.expectedPlanVersion)||payload.expectedPlanVersion===1||
     !/^[a-f0-9]{64}$/.test(payload.expectedPredecessorSha256||'')||
     payload.mondayConfirmed!==true)
   throw Error('Nincs teljes, jovahagyott Vn projektallapot.');
@@ -959,19 +963,19 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
   const confirmed=await requestPlanningStartConsent({
    host:planningStartConsentHost,state:expectedState,isCurrent:current});
   const permit=planningStartPermit.issue({state:expectedState,args:{
-   ...args,...payload},confirmed,isCurrent:current});
+   ...payload,...args},confirmed,isCurrent:current});
   approvedV1SyncOutput.textContent='V'+expectedState.planVersion+
    '.0 Uploader-jovahagyasa megvan. Friss Monday-board igazolas kovetkezik; meg nincs SharePoint-iras.';
   return permit;
  }
  if(action==='planning-begin'){
-  const authorization=planningStartPermit.consume({...args,...payload});
+  const authorization=planningStartPermit.consume({...payload,...args});
   const state=authorization.state;
   let selected,failedStage=null;
   selected=await runPlanningStartFlow({
    inspected:state,isCurrent:current,
    consent:async()=>authorization.uploaderConfirmed,
-   execute:()=>store.planningActions.execute({...args,...payload,
+   execute:()=>store.planningActions.execute({...payload,...args,
     mondayConfirmed:true,uploaderConfirmed:true,userConfirmed:true}),
    select:run=>verifiedVersionedSelection(run.report),
    attach:async verified=>{
@@ -1000,7 +1004,9 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
    ' DRAFT letrehozva es SHA/eTag alapjan visszaellenorizve. Monday-iras: 0.';
   return selected;
  }
- if(action!=='planning-open'||!Number.isSafeInteger(payload.expectedRevision)||
+ }
+ if(singleSession||singleSessionQueue||action!=='planning-open'||
+    !isVersionedPlan(payload.expectedPlanVersion)||!Number.isSafeInteger(payload.expectedRevision)||
     payload.expectedRevision<0)
   throw Error('Ismeretlen Vn projektmuvelet.');
  const state=await store.planningActions.inspect(args);
@@ -1034,9 +1040,9 @@ const singleBridge=attachSingleDraftSessionBridge({onSaveRevision:async({draft,s
  if(state==='blocked')singleDraftOutput.textContent=
   'A DRAFT-mentés bizonytalan. A munkamenet csak független SharePoint-ellenőrzés után folytatható.';
 }});
-function singleStoreFor(account,boardId){
+function singleStoreFor(account,boardId,versionedOnly=false){
  const originalId=account.homeAccountId,tenant=account.tenantId;
- return createSingleDraftSessionStore({boardId,driveId,
+ return createSingleDraftSessionStore({boardId,driveId:versionedOnly?testDriveId:driveId,versionedOnly,
   getAccessToken:pickerToken,getMeAccessToken:pickerMeToken,
   assertCurrent:()=>projectBoard.value.trim()===boardId&&
    msal.getAllAccounts()[0]?.homeAccountId===originalId&&

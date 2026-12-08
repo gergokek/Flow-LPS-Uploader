@@ -6,7 +6,7 @@ import {versionLayout} from '../version-workspace-layout.js';
 const boardId='5107075373',version=3,layout=versionLayout(boardId,3);
 function fixture(){
  const files=new Map(),reads=[];
- const deps={
+ const deps={boardId,version:3,
   inspectV2:async()=>({}),read:async path=>{reads.push(path);return files.get(path)||null;},
   list:async dir=>[...files.entries()].filter(([k])=>k.startsWith(dir+'/')&&
    !k.slice(dir.length+1).includes('/')).map(([,v])=>

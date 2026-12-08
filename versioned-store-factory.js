@@ -1,7 +1,6 @@
-// C3: connection-scoped Vn stores. Version selection is internal, not an RPC
-// authorization. The caller must keep the existing V3 browser gate until the
-// dynamic consent, bridge and editor routes have been independently verified.
-import {isVersionedPlan} from './versioned-cycle-version.js';
+// One store instance per authenticated project, board and selected version.
+import {inspectProjectPredecessor} from './versioned-lineage-contract.js';
+import {isVersionedPlan,predecessorEvidenceSha256} from './versioned-cycle-version.js';
 import {createVersionedProjectReader} from './versioned-project-reader.js';
 import {createVersionedDraftStore} from './versioned-draft-storage.js';
 import {createVersionedApprovalSource} from './versioned-approval-source.js';
@@ -10,9 +9,10 @@ import {createVersionedSyncStore} from './versioned-sync-storage.js';
 import {lifecycleFileName} from './version-workspace-layout.js';
 
 const ok=(v,m)=>{if(!v)throw Error(m);};
-export function createVersionedStoreFactory({graphForVersion,inspectLegacyV2,inspectCatalog,
+export function createVersionedStoreFactory({boardId,graphForVersion,readApprovedV0,inspectCatalog,
  check=()=>{},now=()=>new Date(),randomUUID=()=>crypto.randomUUID()}={}){
- ok([graphForVersion,inspectLegacyV2,inspectCatalog,check,now,randomUUID].every(
+ ok(typeof boardId==='string'&&/^\d{5,20}$/.test(boardId)&&
+  [graphForVersion,readApprovedV0,inspectCatalog,check,now,randomUUID].every(
   fn=>typeof fn==='function'),'Invalid Vn store factory dependencies.');
  const graphs=new Map(),stores=new Map();
  function graph(version){
@@ -25,26 +25,24 @@ export function createVersionedStoreFactory({graphForVersion,inspectLegacyV2,ins
   }
   return graphs.get(version);
  }
- const reader=createVersionedProjectReader({inspectLegacyV2,inspectCatalog,now,check,
+ const reader=createVersionedProjectReader({boardId,readApprovedV0,inspectCatalog,now,check,
   graphForVersion:version=>{const g=graph(version);return {read:g.read,list:g.list};}});
  async function predecessor(version,args){
   check();
-  // Preserve the deployed V3 historical source and its exact artifact format.
-  const evidence=version===3?await inspectLegacyV2(args):
-   (await reader.completedPredecessor({...args,version})).evidence;
+  const {evidence}=await reader.completedPredecessor({...args,version});
   check();return evidence;
  }
  async function pinPredecessor(version,args,model){
   check();
   ok(model?.version===version&&args?.createdBy===model.createdBy&&
    args?.editorId===model.editorId,'Vn source identity or version changed.');
-  const source=version===3?await inspectLegacyV2(args):
-   (await reader.completedPredecessor({...args,version})).model;
+  const {model:source}=await reader.completedPredecessor({...args,version});
   check();
-  const approved=version===3?source?.approved?.receipt?.sha256:source?.source?.approvedSha256;
-  const completed=version===3?source?.final?.receipt?.sha256:source?.source?.completionSha256;
-  ok(approved&&completed&&approved===model.source.approvedSha256&&
-   completed===model.source.completionSha256,'Vn predecessor receipt changed.');
+  ok(source.boardId===model.boardId&&source.fingerprint===(model.sourceFingerprint??model.fingerprint)&&
+   source.source.approvedSha256===model.source.approvedSha256&&
+   predecessorEvidenceSha256(source.source)===predecessorEvidenceSha256(model.source)&&
+   source.source.sourceClaimSha256===model.source.sourceClaimSha256,
+   'Vn predecessor receipt changed.');
  }
  function forVersion(version){
   check();ok(isVersionedPlan(version),'Invalid Vn store version.');
@@ -52,11 +50,12 @@ export function createVersionedStoreFactory({graphForVersion,inspectLegacyV2,ins
   // be cleared by simply asking the factory for the same version again.
   if(stores.has(version))return stores.get(version);
   const g=graph(version),inspectSource=args=>predecessor(version,args);
-  const common={version,read:g.read,list:g.list,create:g.create,check,now,
+  const common={boardId,version,read:g.read,list:g.list,create:g.create,check,now,
    readBoard:async args=>args.boardSnapshot};
-  const draft=createVersionedDraftStore({...common,inspectSource,
+  const verifySource=args=>inspectProjectPredecessor({...args,boardId});
+  const draft=createVersionedDraftStore({...common,inspectSource,sourceVerifier:verifySource,
    ensureFolders:g.ensureFolders,randomUUID,checkPinned:(args,m)=>pinPredecessor(version,args,m)});
-  const source=createVersionedApprovalSource({version,inspectSource,read:g.read,list:g.list,now,check});
+  const source=createVersionedApprovalSource({boardId,version,inspectSource,sourceVerifier:verifySource,read:g.read,list:g.list,now,check});
   const checkPinned=async(args,m)=>{
    await pinPredecessor(version,args,m);
    for(const [folder,name,sha] of [

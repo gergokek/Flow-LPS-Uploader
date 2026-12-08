@@ -19,9 +19,9 @@ const index=files=>stable(files.map(f=>({name:f.name,id:f.id,eTag:f.eTag}))
  .sort((a,b)=>a.name.localeCompare(b.name)));
 
 export function createVersionedSyncStore({
- version=3,inspectModel,read,list,create,readBoard,checkPinned,
+ boardId,version,inspectModel,read,list,create,readBoard,checkPinned,
  check=()=>{},now=()=>new Date()}={}){
- ok(isVersionedPlan(version),'Invalid versioned sync store.');
+ ok(/^\d{5,20}$/.test(boardId||'')&&isVersionedPlan(version),'Invalid versioned sync store.');
  const stepPattern=syncStepPattern(version);
  for(const fn of [inspectModel,read,list,create,readBoard,checkPinned,check,now])
   ok(typeof fn==='function','Hianyzo V3 szinkronfuggoseg.');
@@ -41,7 +41,7 @@ export function createVersionedSyncStore({
   return result;
  }
  async function scan(m){
-  guard();ok(m?.version===version&&m.boardId==='5107075373',
+  guard();ok(m?.version===version&&m.boardId===boardId,
    'V4+ szinkronra nem kiterjesztett motor.');
   const n=m.names,folders=[n.layout.session,n.layout.approved,n.layout.sync];
   const first=await Promise.all(folders.map(p=>list(p)));guard();

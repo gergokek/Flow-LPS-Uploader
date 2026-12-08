@@ -4,7 +4,7 @@
 import {pilotAssert as ok,pilotFingerprint,pilotSha,pilotStable,pilotUuid}
  from './v1-pilot-contract.js';
 import {versionFilePath,lifecycleFileName} from './version-workspace-layout.js';
-import {isVersionedPlan} from './versioned-cycle-version.js';
+import {isVersionedPlan,predecessorEvidenceSha256} from './versioned-cycle-version.js';
 import {makeVersionedApprovalFreeze,makeVersionedApprovedPlan,
  makeVersionedApprovalReceipt,inspectVersionedApprovalState,
  requireVersionedApprovalBoard,checkVersionedApprovalFile}
@@ -15,10 +15,10 @@ const index=items=>pilotStable(items.map(({name,id,eTag})=>({name,id,eTag}))
  .sort((a,b)=>a.name.localeCompare(b.name)));
 
 export function createVersionedApprovalStore({
- version=3,inspectModel,read,list,create,readBoard,checkPinned,
+ boardId,version,inspectModel,read,list,create,readBoard,checkPinned,
  check=()=>{},now=()=>new Date()
 }={}){
- ok(isVersionedPlan(version),'Invalid versioned approval store.');
+ ok(/^\d{5,20}$/.test(boardId||'')&&isVersionedPlan(version),'Invalid versioned approval store.');
  for(const dependency of [inspectModel,read,list,create,readBoard,checkPinned,check,now])
   ok(typeof dependency==='function','Hianyzo verzios jovahagyasi fuggoseg.');
  let busy=false,blocked=false;
@@ -39,7 +39,7 @@ export function createVersionedApprovalStore({
  };
  async function scan(model){
   guard();
-  ok(model?.boardId==='5107075373'&&model?.version===version,
+  ok(model?.boardId===boardId&&model?.version===version,
    'A kovetkezo verzio Approved motorja nincs igazolva.');
   const n=model.names;
   const [sessions,approvedFiles,syncFiles]=await Promise.all([
@@ -81,7 +81,7 @@ export function createVersionedApprovalStore({
  async function getModel(args){
   guard();
   const m=await inspectModel(args);guard();
-  ok(m?.version===version&&m?.boardId==='5107075373',
+  ok(m?.version===version&&m?.boardId===boardId,
    'A megelozo ciklus vagy V3 DRAFT nem igazolt.');
   return m;
  }
@@ -98,7 +98,7 @@ export function createVersionedApprovalStore({
     sessionId:s.model.sessionId,revision:s.model.revision,
     sourceDraftSha256:s.model.sourceDraftSha256,
     generationSha256:s.model.generationSha256,
-    predecessorCompletionSha256:s.model.source.completionSha256,
+    predecessorCompletionSha256:predecessorEvidenceSha256(s.model.source),
     sourceBoardSha256:s.model.sourceBoardSha256,
     changedTaskCount:s.model.changedTaskCount,
     fieldChangeCount:s.model.fieldCount,taskCount:s.model.taskCount});
@@ -177,7 +177,7 @@ export function createVersionedApprovalStore({
     sessionId:state.model.sessionId,revision:state.model.revision,
     sourceDraftSha256:state.model.sourceDraftSha256,
     generationSha256:state.model.generationSha256,
-    predecessorCompletionSha256:state.model.source.completionSha256,
+    predecessorCompletionSha256:predecessorEvidenceSha256(state.model.source),
     sourceBoardSha256:state.model.sourceBoardSha256,
     changedTaskCount:state.model.changedTaskCount,
     fieldChangeCount:state.model.fieldCount,taskCount:state.model.taskCount});

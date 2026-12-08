@@ -21,8 +21,8 @@ function receipt(pair,folder,name){
  return pilotFileSha(d).then(hash=>ok(hash===r.sha256,
   'A SharePoint fajl tartalmi lenyomata elter.'));
 }
-export function successorNames(version){
- const layout=versionLayout(PILOT_BOARD,version);
+export function successorNames(boardId,version){
+ const layout=versionLayout(boardId,version);
  ok(!layout.legacy,'The legacy version must keep its historical storage.');
  return {layout,manifest:'version-info.json',claim:lifecycleFileName(version,'claim'),
   baseline:draftFileName(version),closure:lifecycleFileName(version,'closure')};
@@ -52,18 +52,19 @@ export async function inspectLegacyV2Predecessor({predecessor,version,editorId,c
   taskCount:base.tasks.length,completedAt:final.document.createdAt};
 }
 export function makeSuccessorClaim(model,{sessionId,createdAt}){
- ok(isVersionedPlan(model?.version)&&model.boardId===PILOT_BOARD&&
+ ok(isVersionedPlan(model?.version)&&typeof model.boardId==='string'&&/^\d{5,20}$/.test(model.boardId)&&
   model.source?.planVersion===model.version-1&&pilotUuid(sessionId)&&sessionId!==model.source.sessionId&&
   validDate(createdAt,Date.now()),'Hibas V3 munkamenet-foglalas.');
  return {schemaVersion:1,format:'mflow-versioned-session',status:'ACTIVE',
-  boardId:PILOT_BOARD,planVersion:model.version,sessionId,
+  boardId:model.boardId,planVersion:model.version,sessionId,
   baselineFile:draftFileName(model.version),source:clone(model.source),
   sourceFingerprint:model.fingerprint,createdBy:model.createdBy,
   editorId:model.editorId,createdAt,mondayWrites:0};
 }
 export function makeSuccessorManifest(model,claim){
- return {...makeVersionInfo({boardId:PILOT_BOARD,version:model.version,
+ return {...makeVersionInfo({boardId:model.boardId,version:model.version,
    sessionId:claim.sessionId,source:{planVersion:model.source.planVersion,
+     approvedSha256:model.source.approvedSha256,
      completionSha256:model.source.completionSha256},createdAt:claim.createdAt}),
   approvedPredecessorSha256:model.source.approvedSha256,
   predecessorBoardSha256:model.source.completionBoardSha256,
@@ -76,12 +77,12 @@ function sessionFor(model,claim,revision,parentSha256){
 }
 export function makeSuccessorBaseline(model,claim){
  return {schemaVersion:1,format:'flow-lps-draft',status:'DRAFT',isApprovedPlan:false,
-  boardId:PILOT_BOARD,source:model.fingerprint,version:0,base:clone(model.base),
+  boardId:model.boardId,source:model.fingerprint,version:0,base:clone(model.base),
   working:clone(model.base.tasks),history:[],session:sessionFor(model,claim,0,null)};
 }
 export function validateSuccessorDraft(d,model,claim,revision,parentSha256){
  ok(d?.schemaVersion===1&&d.format==='flow-lps-draft'&&d.status==='DRAFT'&&
-  d.isApprovedPlan===false&&d.boardId===PILOT_BOARD&&d.source===model.fingerprint&&
+  d.isApprovedPlan===false&&d.boardId===model.boardId&&d.source===model.fingerprint&&
   same(d.base,model.base)&&d.version===revision&&
   same(d.session,sessionFor(model,claim,revision,parentSha256))&&
   Array.isArray(d.history)&&d.history.length===revision&&
@@ -110,7 +111,7 @@ export function makeNextSuccessorDraft(previous,updated,model,claim,parentSha256
  return validateSuccessorDraft(d,model,claim,d.version,parentSha256);
 }
 export async function inspectSuccessorArtifacts({model,manifest,claim,baseline,revisions=[]},now=Date.now()){
- const {layout}=successorNames(model.version);
+ const {layout}=successorNames(model.boardId,model.version);
  ok(Array.isArray(revisions)&&revisions.length<=1000,
   'Hibas V3 reviziolista.');
  if(!manifest){ok(!claim&&!baseline&&!revisions.length,
@@ -123,7 +124,7 @@ export async function inspectSuccessorArtifacts({model,manifest,claim,baseline,r
  await receipt(claim,layout.session,lifecycleFileName(model.version,'claim'));
  const c=claim.document;
  ok(c.format==='mflow-versioned-session'&&c.status==='ACTIVE'&&
-  c.planVersion===model.version&&c.boardId===PILOT_BOARD&&
+  c.planVersion===model.version&&c.boardId===model.boardId&&
   pilotUuid(c.sessionId)&&c.sessionId!==model.source.sessionId&&
   c.createdBy===model.createdBy&&c.editorId===model.editorId&&
   c.baselineFile===draftFileName(model.version)&&

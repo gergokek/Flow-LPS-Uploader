@@ -40,8 +40,8 @@ export function requirePlanningInspectionIdentity({createdBy,editorId,boardFinge
 const bytes=value=>new TextEncoder().encode(JSON.stringify(value,null,2)+'\n');
 export function createSingleDraftSessionStore({boardId,driveId,
  getAccessToken,getMeAccessToken=getAccessToken,fetcher=fetch,assertCurrent=()=>true,
- now=()=>new Date(),randomUUID=()=>crypto.randomUUID()}={}){
- requireValid(boardId==='5107075373'&&/^b![-_A-Za-z0-9]+$/.test(driveId||'')&&
+ now=()=>new Date(),randomUUID=()=>crypto.randomUUID(),versionedOnly=false}={}){
+ requireValid(typeof boardId==='string'&&/^\d{5,20}$/.test(boardId)&&/^b![-_A-Za-z0-9]+$/.test(driveId||'')&&
   typeof getAccessToken==='function'&&typeof getMeAccessToken==='function'&&
   typeof fetcher==='function'&&
   typeof assertCurrent==='function'&&typeof now==='function'&&
@@ -93,15 +93,16 @@ export function createSingleDraftSessionStore({boardId,driveId,
   requireValid(body.ok,'SharePoint tartalom letöltése sikertelen.');
   const data=await body.arrayBuffer();
   requireValid(data.byteLength===first.size,'SharePoint fájlméret eltér.');
-  let value;
-  try{value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(data));}
+  let value,text;
+  try{text=new TextDecoder('utf-8',{fatal:true}).decode(data);value=JSON.parse(text);}
   catch{throw Error('Hibás SharePoint JSON vagy UTF-8.');}
   const second=await metadata(path);
   requireValid(second?.id===first.id&&second.eTag===first.eTag&&
    second.size===first.size,'SharePoint fájl változott visszaolvasás közben.');
   check();
   const result={value,sha256:await sha256(data),id:first.id,
-   eTag:first.eTag,name:first.name,size:first.size};
+   eTag:first.eTag,name:first.name,size:first.size,
+   ...(first.name===V0_NAME?{text}:{})};
   check();verifiedReads.put(path,result);
   return Object.freeze(result);
  }
@@ -168,6 +169,34 @@ export function createSingleDraftSessionStore({boardId,driveId,
   inspectV0(file.value,boardId);
   return file;
  }
+ const versionFolders=createVersionFolderCatalog({boardId,driveId,getAccessToken,fetcher,
+  assertCurrent:()=>{check();return true;}});
+ const graphForVersion=version=>createVersionedGraphFiles({boardId,version,driveId,getAccessToken,fetcher,
+  assertCurrent:()=>{check();return true;}});
+ const versionedStores=createVersionedStoreFactory({boardId,graphForVersion,
+  readApprovedV0:()=>readFile(approvedPath(V0_NAME)),
+  inspectCatalog:()=>versionFolders.inspect(),
+  check,now,randomUUID});
+ const versionedDraftForVersion=version=>{
+  if(!Number.isSafeInteger(version)||version<1||version>9999)
+   throw Error('Nem tamogatott projektverzio.');
+  return versionedStores.forVersion(version).draft;
+ };
+ const versionedApprovalForVersion=version=>{
+  if(!Number.isSafeInteger(version)||version<1||version>9999)throw Error('Nem tamogatott projektverzio.');
+  return versionedStores.forVersion(version).approval;
+ };
+ const versionedSyncForVersion=version=>{
+  if(!Number.isSafeInteger(version)||version<1||version>9999)throw Error('Nem tamogatott projektverzio.');
+  return versionedStores.forVersion(version).sync;
+ };
+ const planningActions=createPlanningActionGate({
+  inspectCurrent:args=>inspectVersionedPlanningState(args),
+  storeForVersion:async version=>version>1?versionedDraftForVersion(version):null,
+  check,now:()=>now().getTime()
+ });
+ if(versionedOnly)return Object.freeze({inspectVersionedPlanningState,
+  versionedDraftForVersion,versionedApprovalForVersion,versionedSyncForVersion,planningActions});
  async function claim(){
   const file=await readFile(draftPath(ACTIVE_NAME));
   if(!file)return null;
@@ -549,31 +578,8 @@ export function createSingleDraftSessionStore({boardId,driveId,
     requireValid(current?.id===r.id&&current.eTag===r.eTag,'A V2 kapcsolt bizonyitek megvaltozott.');
    }));check();
   }});
- // Connection-scoped factory. The browser command gate remains V3-only
- // until the dynamic bridge and paired consent have passed cross-repo CI.
- const versionFolders=createVersionFolderCatalog({boardId,driveId,getAccessToken,fetcher,
-  assertCurrent:()=>{check();return true;}});
- const graphForVersion=version=>createVersionedGraphFiles({boardId,version,driveId,getAccessToken,fetcher,
-  assertCurrent:()=>{check();return true;}});
- const versionedStores=createVersionedStoreFactory({graphForVersion,
-  inspectLegacyV2:args=>v2Flow.inspect(args),
-  inspectCatalog:()=>versionFolders.inspect({legacyVersions:[1,2]}),
-  check,now,randomUUID});
  const v3=versionedStores.forVersion(3);
  const nextVersion=v3.draft,v3Approval=v3.approval,v3Sync=v3.sync;
- const versionedDraftForVersion=version=>{
-  if(!Number.isSafeInteger(version)||version<3||version>9999)
-   throw Error('Nem tamogatott projektverzio.');
-  return versionedStores.forVersion(version).draft;
- };
- const versionedApprovalForVersion=version=>{
-  if(!Number.isSafeInteger(version)||version<3||version>9999)throw Error('Nem tamogatott projektverzio.');
-  return versionedStores.forVersion(version).approval;
- };
- const versionedSyncForVersion=version=>{
-  if(!Number.isSafeInteger(version)||version<3||version>9999)throw Error('Nem tamogatott projektverzio.');
-  return versionedStores.forVersion(version).sync;
- };
  // Existing V3 discovery remains unchanged during the staged integration.
  const v3Graph=graphForVersion(3);
  async function inspectVersionedPlanningState(args={}){
@@ -598,7 +604,7 @@ export function createSingleDraftSessionStore({boardId,driveId,
   requireValid(!!oldV1Claim,'Hianyzo eredeti V1 munkamenetnyugta.');
   // The version inventory must be complete, not merely a folder name.
   const catalog=await trace.read('VERSION_FOLDER_CATALOG',
-   ()=>versionFolders.inspect({legacyVersions:[1,2]}));check();
+   ()=>versionFolders.inspect({legacyVersions:[1,2],storageMode:'LEGACY_V1_V2'}));check();
   let v3Report=null,v3SyncState=null;
   if(catalog.versions.includes(3)){
    await trace.read('V3_SESSION_CHAIN',async()=>{
@@ -630,11 +636,6 @@ export function createSingleDraftSessionStore({boardId,driveId,
  // Command routing is separate from the read-only planning-inspect RPC.
  // The UI must not expose execute() until both confirmation screens and the
  // Monday board readback handoff have independent end-to-end coverage.
- const planningActions=createPlanningActionGate({
-  inspectCurrent:args=>inspectVersionedPlanningState(args),
-  storeForVersion:async version=>versionedDraftForVersion(version),
-  check,now:()=>now().getTime()
- });
  return Object.freeze({start,resume,append,readV0,reviewApproval,approve,
   inspectApprovedSync,prepareApprovedSync,
   inspectV1Pilot:pilot.inspect,writeV1PilotAhead:pilot.writeAhead,

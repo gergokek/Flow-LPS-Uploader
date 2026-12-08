@@ -1,5 +1,6 @@
 // Independent Uploader consent to a real V3 Monday TEST board writeback.
 // This is separate from V3 Approved Plan consent; no automatic approval.
+import {isVersionedPlan} from './versioned-cycle-version.js';
 const pending=new WeakSet();
 export function requestVersionedSyncConsent({
  host,state,isCurrent,win=globalThis.window,timeoutMs=300000
@@ -8,7 +9,7 @@ export function requestVersionedSyncConsent({
  if(!doc?.createElement||typeof host.append!=='function'||
   pending.has(host)||typeof isCurrent!=='function'||!win?.setInterval||
   !Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>300000||
-  state?.model?.version!==3||state.model.boardId!=='5107075373'||
+  !isVersionedPlan(state?.model?.version)||!/^\d{5,20}$/.test(state.model.boardId||'')||
   !['READY_TO_SYNC','READY_TO_CLOSE'].includes(state.status)||
   !Number.isSafeInteger(state.verifiedTaskCount)||
   !Number.isSafeInteger(state.remainingTaskCount)||
@@ -24,13 +25,13 @@ export function requestVersionedSyncConsent({
  section.className='v1-full-sync-consent';section.id='v3SyncConsent';
  title.id='v3SyncConsentTitle';section.setAttribute('role','region');
  section.setAttribute('aria-labelledby',title.id);title.tabIndex=-1;
- title.textContent='V3 teljes Monday TEST szinkron - fuggetlen megerosites';
- summary.textContent='Jovahagyott V3.'+state.model.revision+
+ title.textContent='V'+state.model.version+' teljes Monday TEST szinkron - fuggetlen megerosites';
+ summary.textContent='Jovahagyott V'+state.model.version+'.'+state.model.revision+
   ' · Modosult feladatok: '+state.model.changedTaskCount+
   ' · Mar igazolt: '+state.verifiedTaskCount+
   ' · Hatralevo: '+state.remainingTaskCount+
   '. A teljes szinkron VALODI Monday TEST feladatirasokat okoz!';
- detail.textContent='Csak a TEST board 5107075373. Minden feladat elott '+
+ detail.textContent='Csak a TEST board '+state.model.boardId+'. Minden feladat elott '+
   'SharePoint elonaplo, egyetlen irasi kiserlet, majd feladat- es '+
   'teljesboard-visszaolvasas. Megszakadas vagy bizonytalan valasz utan '+
   'nincs automatikus ujraprobalas. A korabbi igazolt naplok valtozatlanok. '+
@@ -38,7 +39,7 @@ export function requestVersionedSyncConsent({
  detail.style.whiteSpace='pre-wrap';
  approve.type=cancel.type='button';approve.id='confirmV3Sync';
  cancel.id='cancelV3Sync';
- approve.textContent='V3 teljes TEST board-visszairas engedelyezese';
+ approve.textContent='V'+state.model.version+' teljes TEST board-visszairas engedelyezese';
  cancel.textContent='Megse';
  section.append(title,summary,detail,approve,cancel);pending.add(host);
  return new Promise((resolve,reject)=>{

@@ -3,7 +3,7 @@
 import {pilotAssert as ok,pilotHex,pilotUuid,pilotFileSha,pilotFingerprint}
  from './v1-pilot-contract.js';
 import {versionLayout,draftFileName} from './version-workspace-layout.js';
-export async function verifiedVersionedSelection(report,{boardId='5107075373'}={}){
+export async function verifiedVersionedSelection(report,{boardId=report?.boardId??report?.claim?.document?.boardId}={}){
  const version=report?.planVersion,claim=report?.claim?.document,
   latest=report?.latest,receipt=latest?.receipt,draft=latest?.document;
  const layout=versionLayout(boardId,version);

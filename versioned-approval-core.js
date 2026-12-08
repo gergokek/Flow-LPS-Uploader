@@ -1,17 +1,18 @@
-// Shared TEST-only V3+ approval contract. Keep byte-identical in Monday and Uploader.
+// Shared TEST-only versioned approval contract. Keep byte-identical in Monday and Uploader.
 // Pure data, fingerprints and validation; this module grants NO Monday/Graph write capability.
 // The V2 historical implementation and its old SharePoint paths are deliberately untouched.
-import {PILOT_BOARD,PILOT_FIELDS,pilotAssert as ok,pilotStable as stable,
+import {PILOT_FIELDS,pilotAssert as ok,pilotStable as stable,
  pilotSha as sha,pilotFileSha,pilotHex,pilotUuid,pilotFingerprint,pilotTask}
  from './v1-pilot-contract.js';
 import {versionLayout,versionFilePath,lifecycleFileName} from './version-workspace-layout.js';
+import {isVersionedPlan,predecessorEvidenceSha256} from './versioned-cycle-version.js';
 import {inspectSuccessorArtifacts} from './versioned-draft-contract.js';
 
 const clone=x=>structuredClone(x);
 const same=(a,b)=>stable(a)===stable(b);
 function checkedVersion(boardId,version){
- ok(boardId===PILOT_BOARD&&Number.isSafeInteger(version)&&version>=3&&version<=9999,
-  'Csak az izolalt TEST board V3+ verzioja engedelyezett.');
+ ok(typeof boardId==='string'&&/^\d{5,20}$/.test(boardId)&&isVersionedPlan(version),
+  'Csak a TEST board ervenyes tervverzioja engedelyezett.');
  const layout=versionLayout(boardId,version);
  ok(!layout.legacy,'A V1/V2 torteneti SharePoint helye valtozatlan.');
  return layout;
@@ -52,8 +53,10 @@ export async function buildVersionedApprovalModelFromArtifacts({model,artifacts,
  const boardId=model?.boardId,version=model?.version;
  checkedVersion(boardId,version);
  ok(model.base?.id===boardId&&model.source?.planVersion===version-1&&
-  pilotHex(model.source?.completionSha256)&&pilotHex(model.source?.approvedSha256)&&
-  pilotHex(model.source?.completionBoardSha256)&&pilotHex(model.source?.sourceClaimSha256)&&
+  pilotHex(predecessorEvidenceSha256(model.source))&&pilotHex(model.source?.approvedSha256)&&
+  pilotHex(model.source?.completionBoardSha256)&&
+  (version===1 ? model.source.completionSha256===null&&model.source.sourceClaimSha256===null :
+   pilotHex(model.source.sourceClaimSha256))&&
   pilotFingerprint(model.base)===model.fingerprint&&
   await sha(model.fingerprint)===model.source.completionBoardSha256,
   'Nem igazolt megelozo ciklus vagy board forras.');
@@ -91,7 +94,7 @@ export async function buildVersionedApprovalModelFromArtifacts({model,artifacts,
   fieldCount+=Object.keys(fields).length;
  }
  const last=verified.latest.receipt;
- const generationSha256=await sha(stable([version,model.source.completionSha256,
+ const generationSha256=await sha(stable([version,predecessorEvidenceSha256(model.source),
   a.manifest.receipt.sha256,a.claim.receipt.sha256,last.sha256,d.version]));
  return {boardId,version,revision:d.version,sessionId:a.claim.document.sessionId,
   editorId:model.editorId,createdBy:model.createdBy,source:clone(model.source),
@@ -109,7 +112,7 @@ export function versionedApprovalCommon(m){
   sessionId:m.sessionId,revision:m.revision,editorId:m.editorId,
   createdBy:m.createdBy,sourceDraftSha256:m.sourceDraftSha256,
   claimSha256:m.claimSha256,manifestSha256:m.manifestSha256,
-  predecessorCompletionSha256:m.source.completionSha256};
+  predecessorCompletionSha256:predecessorEvidenceSha256(m.source)};
 }
 export function requireVersionedApprovalBoard(args,m,now=Date.now()){
  const at=Date.parse(args?.boardVerifiedAt);
@@ -117,7 +120,7 @@ export function requireVersionedApprovalBoard(args,m,now=Date.now()){
   args.expectedSessionId===m.sessionId&&args.expectedRevision===m.revision&&
   args.expectedDraftSha256===m.sourceDraftSha256&&
   args.expectedGenerationSha256===m.generationSha256&&
-  args.expectedPredecessorSha256===m.source.completionSha256&&
+  args.expectedPredecessorSha256===predecessorEvidenceSha256(m.source)&&
   args.boardFingerprintSha256===m.sourceBoardSha256&&
   Number.isFinite(at)&&at<=now+5000&&now-at<=120000,
   'Elavult vagy eltero verzios jovahagyasi board-bizonyitek.');
