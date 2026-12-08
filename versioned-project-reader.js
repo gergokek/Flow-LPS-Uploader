@@ -23,7 +23,7 @@ export function createVersionedProjectReader({
   check();const c=await inspectCatalog();check();
   ok(c?.complete===true&&Array.isArray(c.versions)&&
     c.versions.length<=9999&&c.versions.every((v,i)=>v===i+1)&&
-    Array.isArray(c.preparedFolders||[])&&
+    Array.isArray(c.preparedFolders||[])&&Array.isArray(c.incompleteFolders||[])&&
     (c.preparedFolders||[]).every(isVersionedPlan)&&
     new Set(c.preparedFolders||[]).size===(c.preparedFolders||[]).length&&
     (c.preparedFolders||[]).every(v=>!c.versions.includes(v)),
@@ -32,8 +32,8 @@ export function createVersionedProjectReader({
  }
  async function stableCatalog(first){
   const last=await catalog();
-  ok(pilotStable([first.versions,first.preparedFolders||[]])===
-     pilotStable([last.versions,last.preparedFolders||[]]),
+  ok(pilotStable([first.versions,first.preparedFolders||[],first.incompleteFolders||[]])===
+     pilotStable([last.versions,last.preparedFolders||[],last.incompleteFolders||[]]),
    'The project version catalog changed during inspection.');
  }
  async function assertBaseline(baseline) {
@@ -63,33 +63,29 @@ export function createVersionedProjectReader({
   ok(typeof boardFingerprint==='string'&&boardFingerprint.length>0,
    'A fresh complete Monday board fingerprint is required.');
   const first=await catalog(),last=first.versions.at(-1),boardSha=await pilotSha(boardFingerprint);
-  let verifiedCount=0,approvedV0=null;
+  let verifiedCount=0;
+  const approvedV0=await readApprovedV0();check();
   const finish=async fields=>{
    await stableCatalog(first);
    if(approvedV0)await assertBaseline(approvedV0);
    return Object.freeze({...fields,boardId,verifiedVersionCount:verifiedCount,
     preparedFolders:[...(first.preparedFolders||[])],readOnly:true,mondayWrites:0,startEnabled:false});
   };
-  if(!last){
-   approvedV0=await readApprovedV0();check();
-   let initialV0Status='MISSING';
-   if(approvedV0){
-    const model=await inspectProjectPredecessor({predecessor:{approvedV0,cycles:[]},
-     version:1,boardId,editorId,createdBy,now:now().getTime()});
-    initialV0Status=model.fingerprint===boardFingerprint?'VERIFIED':'BOARD_MISMATCH';
-   }
-   return finish({status:'BLOCKED',action:'MANUAL_REVIEW',planVersion:1,
-    revision:null,boardMatches:initialV0Status==='VERIFIED',initialPlanRequired:true,
-    initialV0Status,initialV0Sha256:approvedV0?.sha256??null,
-    reason:initialV0Status==='VERIFIED'?'A projekt Approved V0 fájlja igazolt.':
-     initialV0Status==='BOARD_MISMATCH'?'A meglévő Approved V0 eltér a jelenlegi Monday-boardtól.':
-     'Az első DRAFT előtt a projekt Approved V0 fájlját kell elkészíteni.'});
-  }
-  approvedV0=await readApprovedV0();check();
-  if(!approvedV0)return finish({status:'BLOCKED',action:'MANUAL_REVIEW',planVersion:last,
-   revision:null,boardMatches:false,reason:'A projekt sajat Approved V0 bizonyiteka hianyzik.'});
+  const initialPlan={planVersion:1,revision:null,initialPlanRequired:true,
+   initialV0Sha256:approvedV0?.sha256??null};
+  if(!approvedV0)return finish({status:'BLOCKED',action:'MANUAL_REVIEW',
+   ...(!last?{...initialPlan,initialV0Status:'MISSING'}:{planVersion:last,revision:null}),
+   boardMatches:false,reason:'Az első DRAFT előtt a projekt Approved V0 fájlját kell elkészíteni.'});
   let model=await inspectProjectPredecessor({predecessor:{approvedV0,cycles:[]},
    version:1,boardId,editorId,createdBy,now:now().getTime()});
+  const firstDraft={...initialPlan,initialV0Status:'VERIFIED',action:'START_NEXT',
+   boardMatches:true,predecessorVersion:0,predecessorCompletionSha256:approvedV0.sha256};
+  if(!last){
+   if(model.fingerprint!==boardFingerprint)return finish({...initialPlan,status:'BLOCKED',
+    action:'MANUAL_REVIEW',boardMatches:false,initialV0Status:'BOARD_MISMATCH',
+    reason:'A meglévő Approved V0 eltér a jelenlegi Monday-boardtól.'});
+   return finish({...firstDraft,status:'READY_TO_START',reason:'Az Approved V0 igazolt. A V1 DRAFT indítható.'});
+  }
   const sessions=new Set();
   const block=(version,reason,extras={})=>finish({status:'BLOCKED',action:'MANUAL_REVIEW',
    planVersion:version,revision:null,boardMatches:false,
@@ -99,6 +95,10 @@ export function createVersionedProjectReader({
    const draft=await inspectSuccessorArtifacts({model,...raw.artifacts},now().getTime());
    if(draft.status!=='ACTIVE'){
     ok(v===last,'A later version follows an incomplete session.');
+    if(v===1&&draft.status==='START_INCOMPLETE'&&!raw.hasFinalization&&
+       boardFingerprint===model.fingerprint)
+     return finish({...firstDraft,status:draft.status,sessionId:raw.artifacts.manifest.document.sessionId,
+      reason:'A V1 DRAFT indítása megszakadt. Az eredeti munkamenet indítása folytatható.'});
     return block(v,'Incomplete '+draft.status+' session; never allocate a new version.');
    }
    const sessionId=raw.artifacts.claim.document.sessionId;

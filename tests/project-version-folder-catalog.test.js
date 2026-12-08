@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createVersionFolderCatalog} from '../project-version-folder-catalog.js';
-function fixture({folders=[],missing=false,paginate=false,prepared=[]}={}){
+function fixture({folders=[],missing=false,paginate=false,prepared=[],missingChild=null}={}){
  const seen=[],root='https://graph.microsoft.com/v1.0/drives/b!sample';
  const respond=(status,data)=>({status,ok:status>=200&&status<300,json:async()=>data});
  const fetcher=async(url,opts)=>{
@@ -10,6 +10,7 @@ function fixture({folders=[],missing=false,paginate=false,prepared=[]}={}){
   if(url.includes('/root:')){
    if(missing)return respond(404,{});
    const match=url.match(/V(\d{4})\/(Session|Drafts|Approved|Sync)/);
+   if(match?.[2]===missingChild)return respond(404,{});
    if(match)return respond(200,{id:'sub-'+Number(match[1])+'-'+match[2],
     folder:{},parentReference:{driveId:'b!sample'}});
    return respond(200,{id:'parent',folder:{},parentReference:{driveId:'b!sample'}});
@@ -75,4 +76,14 @@ test('an orphan evidence file cannot be silently classified as an empty prepared
  assert.deepEqual(x.versions,[1,2,3]);
  assert.deepEqual(x.preparedFolders,[]);
  // A separate full version inspector must now reject the missing/corrupt manifest.
+});
+test('a partially created empty V1 folder is retryable, while recorded evidence blocks it',async()=>{
+ const empty=fixture({folders:['V0001'],missingChild:'Drafts',prepared:[1]});
+ const x=await empty.catalog.inspect();
+ assert.deepEqual(x.versions,[]);
+ assert.deepEqual(x.preparedFolders,[]);
+ assert.deepEqual(x.incompleteFolders,[1]);
+ assert.equal(x.projectWrites,0);
+ const occupied=fixture({folders:['V0001'],missingChild:'Drafts'});
+ await assert.rejects(occupied.catalog.inspect(),/már van tervfájl/);
 });

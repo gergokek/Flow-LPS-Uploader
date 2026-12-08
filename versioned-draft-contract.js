@@ -120,6 +120,11 @@ export async function inspectSuccessorArtifacts({model,manifest,claim,baseline,r
  await receipt(manifest,layout.session,'version-info.json');
  if(!claim){ok(!baseline&&!revisions.length,
   'V3 DRAFT foglalas nelkul; nincs folytatas.');
+  const {sessionId,createdAt}=manifest.document;
+  const expectedClaim=makeSuccessorClaim(model,{sessionId,createdAt});
+  ok(validDate(createdAt,now)&&Date.parse(createdAt)>=Date.parse(model.completedAt)&&
+   same(manifest.document,makeSuccessorManifest(model,expectedClaim)),
+   'A megszakadt munkamenet manifestje eltér az igazolt forrástól.');
   return {status:'START_INCOMPLETE',latest:null,revision:0};}
  await receipt(claim,layout.session,lifecycleFileName(model.version,'claim'));
  const c=claim.document;

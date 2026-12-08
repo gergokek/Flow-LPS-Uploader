@@ -55,10 +55,14 @@ export function createVersionFolderCatalog({boardId,driveId,getAccessToken,
  async function inspectFolder(version,storageMode){
   const layout=versionLayout(boardId,version,storageMode);
   ok(!layout.legacy,'Legacy version cannot be physically enumerated.');
-  let hasEvidence=false;
+  let hasEvidence=false,missingFolder=false;
   for(const folder of [layout.session,layout.drafts,layout.approved,layout.sync]){
    const path='/root:/'+folder.split('/').map(encodeURIComponent).join('/');
    const meta=await api(path+'?$select=id,folder,parentReference');
+   if(meta.status===404&&version===1&&storageMode===PROJECT_STORAGE_MODE.VERSIONED){
+    missingFolder=true;
+    continue;
+   }
    ok(meta.ok,'A verzio almappaja hianyzik vagy hibas: '+folder);
    const m=await meta.json();
    ok(m.id&&m.folder&&m.parentReference?.driveId===driveId,
@@ -82,6 +86,8 @@ export function createVersionFolderCatalog({boardId,driveId,getAccessToken,
    }
    ok(!next,'Incomplete version content pagination.');
   }
+  ok(!missingFolder||!hasEvidence,'A hiányos V1 mappaszerkezetben már van tervfájl.');
+  if(missingFolder)return 'INCOMPLETE_EMPTY';
   return hasEvidence?'HAS_FILES':'PREPARED_EMPTY';
  }
  async function inspect({legacyVersions=[],storageMode=PROJECT_STORAGE_MODE.VERSIONED}={}){
@@ -91,10 +97,11 @@ export function createVersionFolderCatalog({boardId,driveId,getAccessToken,
    new Set(legacyVersions).size===legacyVersions.length,
    'Legacy plan versions must be explicitly verified.');
   const folders=await listFolders();
-  const preparedFolders=[],occupiedFolders=[];
+  const preparedFolders=[],incompleteFolders=[],occupiedFolders=[];
   for(const version of folders){
    const className=await inspectFolder(version,storageMode);
    if(className==='PREPARED_EMPTY')preparedFolders.push(version);
+   else if(className==='INCOMPLETE_EMPTY')incompleteFolders.push(version);
    else occupiedFolders.push(version);
   }
   const combined=[...legacyVersions,...occupiedFolders].sort((a,b)=>a-b);
@@ -104,7 +111,8 @@ export function createVersionFolderCatalog({boardId,driveId,getAccessToken,
    'A gap exists in the verified plan version list.');
   return Object.freeze({complete:true,versions:combined,
    paths:Object.freeze(combined.map(n=>versionLayout(boardId,n,storageMode))),
-   folderVersions:occupiedFolders,preparedFolders,legacyVersions:[...legacyVersions],storageMode,readOnly:true,
+   folderVersions:occupiedFolders,preparedFolders,incompleteFolders,
+   legacyVersions:[...legacyVersions],storageMode,readOnly:true,
    projectWrites:0});
  }
  return Object.freeze({inspect});

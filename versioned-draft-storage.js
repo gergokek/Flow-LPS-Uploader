@@ -124,7 +124,6 @@ export function createVersionedDraftStore({version,inspectSource,read,list,creat
   return {document:clone(document),receipt:clone(receipt)};
  }
  async function begin(args){
-  ok(version>1,'A V0 → V1 bootstrap kulon fazis.');
   entered();
   try{
    ok(args.userConfirmed===true&&pilotUuid(args.executionId),
@@ -162,6 +161,7 @@ export function createVersionedDraftStore({version,inspectSource,read,list,creat
       'A verzio manifestje nem az igazolt elozmenybol szarmazik.');
    }
    if(!claim){
+    await checkPinned(args,model);await checkBoard(args,model);
     const doc=makeSuccessorClaim(model,{sessionId,createdAt});
     ok(stable(manifest.document)===stable(makeSuccessorManifest(model,doc)),
       'Eltero vagy megszakadt verzios session.');

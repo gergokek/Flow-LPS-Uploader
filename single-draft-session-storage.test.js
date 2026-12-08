@@ -105,7 +105,7 @@ function fakeGraph({writeStatus=null,versionedOnly=false}={}){
   versionedOnly,getAccessToken:async()=> 'token',randomUUID:()=>uuidCount++?crypto.randomUUID():sessionId});
  return {store,files,counters,v0};
 }
-test('new project stores exactly one verified Approved V0 and leaves V1 locked',async()=>{
+test('new project stores exactly one verified Approved V0 and does not create V1 automatically',async()=>{
  const g=fakeGraph({versionedOnly:true}),approvedV0=g.v0;
  const expectedSha256=await sha256(new TextEncoder().encode(JSON.stringify(approvedV0,null,2)+'\n'));
  const args={createdBy:'entra-user',editorId:'96423073',taskCount:1,
@@ -121,6 +121,7 @@ test('new project stores exactly one verified Approved V0 and leaves V1 locked',
  assert.deepEqual([...g.files.keys()],['Approved-Plans/approved-v0.json']);
  const verified=await g.store.inspectVersionedPlanningState(args);
  assert.equal(verified.initialV0Status,'VERIFIED');
+ assert.equal(verified.action,'START_NEXT');
  assert.equal(verified.startEnabled,false);
  const changed=await g.store.inspectVersionedPlanningState({...args,boardFingerprint:'different'});
  assert.equal(changed.initialV0Status,'BOARD_MISMATCH');

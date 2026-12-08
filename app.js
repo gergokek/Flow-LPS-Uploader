@@ -1022,7 +1022,7 @@ const singleBridge=attachSingleDraftSessionBridge({versionedOnly:testUi,testBoar
  }
  if(['planning-consent','planning-begin'].includes(action)){
  if(singleSession||singleSessionQueue||
-    !isVersionedPlan(payload.expectedPlanVersion)||payload.expectedPlanVersion===1||
+    !isVersionedPlan(payload.expectedPlanVersion)||
     !/^[a-f0-9]{64}$/.test(payload.expectedPredecessorSha256||'')||
     payload.mondayConfirmed!==true)
   throw Error('Nincs teljes, jovahagyott Vn projektallapot.');

@@ -192,7 +192,7 @@ export function createSingleDraftSessionStore({boardId,driveId,
  };
  const planningActions=createPlanningActionGate({
   inspectCurrent:args=>inspectVersionedPlanningState(args),
-  storeForVersion:async version=>version>1?versionedDraftForVersion(version):null,
+  storeForVersion:async version=>versionedDraftForVersion(version),
   check,now:()=>now().getTime()
  });
  async function saveInitialApprovedV0(args={}){
