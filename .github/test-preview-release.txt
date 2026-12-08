@@ -33,3 +33,5 @@ Controlled Pages deployment retry after HTTP 500 in run 45652299925; application
 2026-12-08 paired TEST release. Publish the Approved V0-based Vx reader and configured board and drive binding under /test/. Paired Flow source c9425a6f9a75706dde4d6aa2681ea6c01c67a5e7. Acceptance is read-only.
 
 2026-12-08 paired TEST release. Publish authenticated project-folder preparation under /test/ for the configured TEST board and SharePoint document library. Paired Flow source 706c38cce55e8306eceb50b54bac641683c66e05. Folder creation remains an explicit operation in the Uploader.
+
+2026-12-08 paired TEST release. Publish the Approved V0 consent and verified SharePoint save under /test/. Paired Flow source a0fb33c8e29e6fdc0ee5a04e58184e69d1e42016. Approved V0 remains an explicit operation and V1 is still separate.
