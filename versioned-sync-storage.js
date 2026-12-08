@@ -1,17 +1,17 @@
 // V3 TEST immutable per-item Sync journal. There is no Monday mutation client.
 // Graph creates require conflictBehavior=fail, SHA/eTag readback, and never overwrite.
 // A lost create acknowledgement blocks this instance. A new inspection discovers it.
-import {pilotAssert as ok,pilotUuid,pilotHex,pilotFileSha,pilotStable as stable,
- pilotFingerprint,pilotSha} from './v1-pilot-contract.js';
-import {versionFilePath,lifecycleFileName} from './version-workspace-layout.js';
+import {pilotAssert as ok,pilotUuid,pilotFileSha,pilotStable as stable,
+ pilotFingerprint,pilotSha,pilotTask} from './v1-pilot-contract.js';
+import {versionLayout,versionFilePath,lifecycleFileName} from './version-workspace-layout.js';
 import {inspectNextCycleReadiness} from './versioned-next-cycle-proof.js';
 import {isVersionedPlan,completedSyncStatus,syncStepPattern} from './versioned-cycle-version.js';
 import {checkVersionedApprovalFile} from './versioned-approval-sync-contract.js';
 import {inspectVersionedSyncCycle,requireVersionedSyncBoard,
- makeVersionedSyncAhead,makeVersionedSyncFinal,
+ makeVersionedSyncAhead,makeVersionedSyncFinal,advanceVersionedSyncResult,
  validateVersionedSyncAhead,validateVersionedSyncResult}
  from './versioned-sync-contract.js';
-const same=(a,b)=>stable(a)===stable(b),copy=x=>structuredClone(x);
+const copy=x=>structuredClone(x);
 const plainModel=m=>copy({...m,names:undefined});
 const publicReport=r=>copy({...r,model:plainModel(r.model)});
 const publicState=s=>copy({...s,model:plainModel(s.model)});
@@ -23,6 +23,8 @@ export function createVersionedSyncStore({
  check=()=>{},now=()=>new Date()}={}){
  ok(/^\d{5,20}$/.test(boardId||'')&&isVersionedPlan(version),'Invalid versioned sync store.');
  const stepPattern=syncStepPattern(version);
+ const layout=versionLayout(boardId,version);
+ const kinds=['session','drafts','approved','sync'];
  for(const fn of [inspectModel,read,list,create,readBoard,checkPinned,check,now])
   ok(typeof fn==='function','Hianyzo V3 szinkronfuggoseg.');
  let busy=false,blocked=false,authorization=null,cached=null;
@@ -40,13 +42,25 @@ export function createVersionedSyncStore({
   await checkVersionedApprovalFile(result,m.boardId,m.version,kind,name);
   return result;
  }
- async function scan(m){
+ async function readInventory(){
+  guard();
+  const entries=await Promise.all(kinds.map(kind=>list(layout[kind])));guard();
+  ok(entries.every(Array.isArray),'Hianyzo Vn fajlkatalogus.');
+  return Object.fromEntries(kinds.map((kind,i)=>[kind,entries[i]]));
+ }
+ async function checkInventory(expected){
+  const observed=await readInventory();
+  ok(kinds.every(kind=>index(expected[kind])===index(observed[kind])),
+   'A Vn tervezet, Approved vagy szinkronnaplo fajlallapota megvaltozott.');
+ }
+ const listedFileMatches=(files,receipt,name)=>{
+  const entry=files.find(f=>f.name===name);
+  return entry?.id===receipt?.id&&entry?.eTag===receipt?.eTag;
+ };
+ async function scan(m,inventory){
   guard();ok(m?.version===version&&m.boardId===boardId,
    'V4+ szinkronra nem kiterjesztett motor.');
-  const n=m.names,folders=[n.layout.session,n.layout.approved,n.layout.sync];
-  const first=await Promise.all(folders.map(p=>list(p)));guard();
-  ok(first.every(Array.isArray),'Hianyzo V3 fajlkatalogus.');
-  const [sessions,approvedFiles,syncFiles]=first;
+  const n=m.names,{session:sessions,approved:approvedFiles,sync:syncFiles}=inventory;
   const sessionAllowed=new Set(['version-info.json',lifecycleFileName(version,'claim'),
    n.freeze,n.approval]);
   ok(sessions.every(f=>sessionAllowed.has(f.name))&&
@@ -54,7 +68,7 @@ export function createVersionedSyncStore({
    syncFiles.every(f=>f.name===n.completed||
     stepPattern.test(f.name)),
    'Ismeretlen V3 session/Approved/Sync fajl.');
-  for(const files of first){
+  for(const files of Object.values(inventory)){
    ok(files.every(f=>f?.id&&f.name&&f.eTag)&&
     new Set(files.map(f=>f.name)).size===files.length&&
     new Set(files.map(f=>f.id)).size===files.length,
@@ -83,33 +97,46 @@ export function createVersionedSyncStore({
     entry[match[2]]=part;rows.set(step,entry);
    }
   }
-  ok(sessions.find(f=>f.name===n.freeze)?.id===freeze?.receipt.id&&
-     sessions.find(f=>f.name===n.approval)?.id===approval?.receipt.id&&
-     approvedFiles.find(f=>f.name===n.approved)?.id===approved?.receipt.id&&
-     syncFiles.find(f=>f.name===n.completed)?.id===final?.receipt.id,
+  ok(listedFileMatches(sessions,freeze?.receipt,n.freeze)&&
+     listedFileMatches(sessions,approval?.receipt,n.approval)&&
+     listedFileMatches(approvedFiles,approved?.receipt,n.approved)&&
+     listedFileMatches(syncFiles,final?.receipt,n.completed),
    'A V3 kulcsnyugtak es a katalogus elternek.');
-  const last=await Promise.all(folders.map(p=>list(p)));guard();
-  ok(first.every((files,i)=>index(files)===index(last[i])),
-   'A V3 szinkronnaplo olvasas kozben megvaltozott.');
+  await checkInventory(inventory);
   const report={model:m,freeze,approved,approval,
    records:[...rows.values()].sort((a,b)=>a.step-b.step),final};
   const state=await inspectVersionedSyncCycle(report,now().getTime());guard();
-  return {report,state};
+  return {report,state,inventory};
  }
  async function current(args){
-  guard();const m=await inspectModel(args);guard();
-  return scan(m);
+  guard();
+  if(cached){
+   const m=cached.report.model;
+   ok((args.editorId===undefined||args.editorId===m.editorId)&&
+    (args.createdBy===undefined||args.createdBy===m.createdBy),
+    'A Vn szinkron szerkesztoje megvaltozott.');
+   await checkInventory(cached.inventory);
+   return cached;
+  }
+  const inventory=await readInventory();
+  const m=await inspectModel(args);guard();
+  return scan(m,inventory);
  }
  async function inspect(args={}){
   enter();try{
    const out=await current(args);
    cached=out;
+   if(authorization?.inFlight){
+    const report={...out.report,records:[...out.report.records,
+     {step:authorization.inFlight.document.step,ahead:authorization.inFlight,result:null}]};
+    const state=await inspectVersionedSyncCycle(report,now().getTime());
+    return {report:publicReport(report),state:publicState(state),readOnly:true,mondayWrites:0};
+   }
    return {report:publicReport(out.report),state:publicState(out.state),readOnly:true,mondayWrites:0};
   }finally{leave();}
  }
  async function board(args,s){
   requireVersionedSyncBoard(args,s,now().getTime());
-  await checkPinned(args,s.model);guard();
   const actual=await readBoard(args);guard();
   ok(actual?.id===s.model.boardId&&
    await pilotSha(pilotFingerprint(actual))===s.expectedBoardSha256,
@@ -137,13 +164,16 @@ export function createVersionedSyncStore({
    const value=await current(args),s=value.state;
    ok(['READY_TO_SYNC','READY_TO_CLOSE'].includes(s.status),
     'A V3 szinkron bizonytalan vagy mar lezart.');
+   await checkPinned(args,s.model);guard();
    await board(args,s);
+   await checkInventory(value.inventory);
+   const readbackScope=args.readbackScope==='ITEM'?'ITEM':undefined;
    authorization={executionId:args.executionId,
     editorId:args.editorId,createdBy:args.createdBy,
     approvedSha256:s.approvedSha256,expires:now().getTime()+3600000,
-    inFlight:null,spent:new Set()};
+    readbackScope,inFlight:null,spent:new Set()};
    cached=value;
-   return {report:publicReport(value.report),state:publicState(s),mondayWrites:0};
+   return {report:publicReport(value.report),state:publicState(s),readbackScope,mondayWrites:0};
   }catch(e){blocked=true;throw e;}finally{leave();}
  }
  function authorised(args){
@@ -157,27 +187,29 @@ export function createVersionedSyncStore({
   const a=authorised(args);enter();
   try{return await action(a);}catch(e){blocked=true;throw e;}finally{leave();}
  }
- async function fresh(args){
-  const r=await current(args),prev=cached?.state;
-  ok(prev&&r.state.model.sourceDraftSha256===prev.model.sourceDraftSha256&&
-   r.state.approvedSha256===prev.approvedSha256&&
-   r.state.approvalReceiptSha256===prev.approvalReceiptSha256,
-   'A V3 jovahagyott terv idokozben megvaltozott.');
-  cached=r;return r;
+ async function appendJournal(inventory,pair){
+  const updated={...inventory,sync:[...inventory.sync,pair.receipt]};
+  await checkInventory(updated);
+  return updated;
  }
  async function ahead(args={}){
   return exclusive(args,async a=>{
    ok(!a.inFlight,'A V3 feladat elonaploja mar fuggoben van.');
-   const {state:s,report:r}=await fresh(args),t=s.next;
-   await board(args,s);
+   const {state:s,report:r,inventory}=await current(args),t=s.next;
+   ok(args.readbackScope===a.readbackScope,'A Vn visszaolvasasi mod megvaltozott.');
    ok(t&&s.status==='READY_TO_SYNC'&&
     !a.spent.has('ahead:'+t.step),
     'A V3 kovetkezo feladat nem folytathato.');
+   if(a.readbackScope==='ITEM')
+    ok(args.sourceItemSha256===await pilotSha(stable(pilotTask(t.before))),
+     'A Vn feladat elozetes visszaolvasasa elter.');
+   else await board(args,s);
    a.spent.add('ahead:'+t.step);
    const doc=makeVersionedSyncAhead(s.model,r,s,args,now().getTime());
    const receipt=await createChecked(s.model,s.model.names.ahead(t.step),doc);
    await validateVersionedSyncAhead(receipt,s.model,r,t,
     s.previousResultSha256,now().getTime());
+   cached={report:r,state:s,inventory:await appendJournal(inventory,receipt)};
    a.inFlight=receipt;
    return copy(receipt);
   });
@@ -187,11 +219,9 @@ export function createVersionedSyncStore({
    ok(a.inFlight&&a.inFlight.document.requestId===args.result?.requestId&&
     a.inFlight.document.executionId===a.executionId,
     'A V3 feladat eredmenye idegen elonaplohoz tartozik.');
-   const {state:s,report:r}=await fresh(args),t=s.next;
-   ok(s.status==='MANUAL_REVIEW_REQUIRED'&&t&&
-    r.records.length===s.verifiedTaskCount+1&&
-    r.records.at(-1).ahead.receipt.sha256===a.inFlight.receipt.sha256&&
-    r.records.at(-1).result===null,
+   const {state:s,report:r,inventory}=await current(args),t=s.next;
+   ok(s.status==='READY_TO_SYNC'&&t&&t.step===a.inFlight.document.step&&
+    r.records.length===s.verifiedTaskCount&&args.result.readbackScope===a.readbackScope,
     'Az elonaplo nem pontosan az egyetlen fuggoben levo V3 feladat.');
    ok(!a.spent.has('result:'+t.step),
     'V3 eredmenynaplo mar elindult.');
@@ -203,9 +233,9 @@ export function createVersionedSyncStore({
     verification:'content-sha256-and-etag'}};
    await validateVersionedSyncResult(candidate,a.inFlight,s.model,r,t,now().getTime());
    const saved=await createChecked(s.model,s.model.names.result(t.step),doc);
-   await validateVersionedSyncResult(saved,a.inFlight,s.model,r,t,now().getTime());
+   const after=await advanceVersionedSyncResult(r,s,{step:t.step,ahead:a.inFlight,result:saved},now().getTime());
+   cached={...after,inventory:await appendJournal(inventory,saved)};
    a.inFlight=null;
-   const after=await fresh(args);
    if(after.state.status==='MANUAL_REVIEW_REQUIRED')blocked=true;
    return saved;
   });
@@ -214,13 +244,17 @@ export function createVersionedSyncStore({
   return exclusive(args,async a=>{
    ok(!a.inFlight&&!a.spent.has('finish'),'V3 zaras elonaplo mellett tiltva.');
    a.spent.add('finish');
-   const {state:s,report:r}=await fresh(args);
+   const {state:s,report:r,inventory}=await current(args);
+   await checkPinned(args,s.model);guard();
+   await checkInventory(inventory);
    await board(args,s);
    ok(s.status==='READY_TO_CLOSE','A V3 teljes naploja meg nem igazolt.');
    const doc=makeVersionedSyncFinal(s.model,r,s,args,now().getTime());
    const saved=await createChecked(s.model,s.model.names.completed,doc);
-   const after=await fresh(args);
-   ok(after.state.status===completedSyncStatus(version),'V3 teljes lezaro ellenorzes sikertelen.');
+   const report={...r,final:saved};
+   const state=await inspectVersionedSyncCycle(report,now().getTime());
+   ok(state.status===completedSyncStatus(version),'V3 teljes lezaro ellenorzes sikertelen.');
+   cached={report,state,inventory:await appendJournal(inventory,saved)};
    // Terminal completion stays read-only inspectable by this instance.
    // Further writes are impossible: final exists, finish is spent and no next step.
    return saved;
@@ -232,7 +266,6 @@ export function createVersionedSyncStore({
    ok(state.status===completedSyncStatus(version)&&args.editorId===state.model.editorId&&
     args.createdBy===state.model.createdBy,
     'V4: V3 szinkron nincs teljesen lezarva.');
-   await checkPinned(args,state.model);guard();
    const board=await readBoard(args);guard();
    return inspectNextCycleReadiness({
     report,verifiedSource:await inspectModel(args),liveBoard:board,

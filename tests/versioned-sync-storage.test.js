@@ -138,3 +138,14 @@ test('foreign Sync document never becomes a verified journal or completion proof
   sha256:h('f'),value:{}});
  await assert.rejects(f.store().inspect({}),/Ismeretlen V3/);
 });
+test('a change to verified SharePoint metadata blocks a new write-ahead',async()=>{
+ const f=await fixture(),store=f.store();
+ const preview=await store.inspect({});
+ const begun=await store.begin({...f.args(preview.state),readbackScope:'ITEM'});
+ const approved=f.files.get(f.names.layout.approved+'/'+f.names.approved);
+ approved.eTag='changed';
+ await assert.rejects(store.ahead({...f.args(begun.state),readbackScope:'ITEM',
+  itemVerifiedAt:time(),sourceItemSha256:await pilotSha(pilotStable(pilotTask(f.before)))}),
+ /fajlallapota megvaltozott/);
+ assert.deepEqual(f.writes,[]);
+});

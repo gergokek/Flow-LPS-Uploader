@@ -1,6 +1,6 @@
 // Immutable V3+ sync journal and full-board completion contract. Shared source.
 // No Graph or Monday side effects. V4 use requires independently verified source.
-import {pilotAssert as ok,pilotStable as stable,
+import {pilotAssert as ok,pilotStable as stable,pilotTask,
  pilotSha as sha,pilotHex,pilotUuid} from './v1-pilot-contract.js';
 import {isVersionedPlan,completedSyncStatus} from './versioned-cycle-version.js';
 import {checkVersionedApprovalFile,inspectVersionedApprovalState,
@@ -17,7 +17,7 @@ const common=(m,a)=>({...versionedApprovalCommon(m),
  freezeSha256:a.freeze.receipt.sha256});
 const matches=(doc,fields)=>Object.entries(fields).every(([k,v])=>eq(doc?.[k],v));
 
-export function requireVersionedSyncBoard(args,state,now=Date.now()){
+function requireVersionedSyncState(args,state){
  const m=state?.model;
  ok(typeof m?.boardId==='string'&&/^\d{5,20}$/.test(m.boardId)&&isVersionedPlan(m.version)&&
   args?.editorId===m.editorId&&args.createdBy===m.createdBy&&
@@ -25,10 +25,13 @@ export function requireVersionedSyncBoard(args,state,now=Date.now()){
   args.expectedDraftSha256===m.sourceDraftSha256&&
   args.expectedApprovedSha256===state.approvedSha256&&
   args.expectedApprovalReceiptSha256===state.approvalReceiptSha256&&
-  args.expectedGenerationSha256===state.generationSha256&&
-  args.boardFingerprintSha256===state.expectedBoardSha256&&
-  recent(args.boardVerifiedAt,now),
-  'V3 szinkron: elavult session, tervezet, Approved, naplo vagy board proof.');
+  args.expectedGenerationSha256===state.generationSha256,
+  'Vn szinkron: elavult munkamenet, tervezet, Approved vagy naplo.');
+}
+export function requireVersionedSyncBoard(args,state,now=Date.now()){
+ requireVersionedSyncState(args,state);
+ ok(args.boardFingerprintSha256===state.expectedBoardSha256&&recent(args.boardVerifiedAt,now),
+  'Vn szinkron: elavult vagy eltero board proof.');
 }
 export function versionedSyncCommon(m,approval){
  ok(isVersionedPlan(m?.version)&&approval?.approved?.receipt&&
@@ -39,6 +42,8 @@ export function versionedSyncCommon(m,approval){
 export async function validateVersionedSyncAhead(pair,m,approval,t,previous,now=Date.now()){
  await checkVersionedApprovalFile(pair,m.boardId,m.version,'sync',m.names.ahead(t.step));
  const d=pair.document,base=versionedSyncCommon(m,approval);
+ const itemScope=d.readbackScope==='ITEM';
+ const verifiedAt=itemScope?d.itemVerifiedAt:d.boardVerifiedAt;
  ok(matches(d,base)&&d.format==='mflow-versioned-sync-ahead'&&
   d.status==='WRITE_AHEAD'&&d.step===t.step&&d.taskId===t.taskId&&
   d.taskName===t.taskName&&eq(d.fields,t.fields)&&
@@ -47,18 +52,23 @@ export async function validateVersionedSyncAhead(pair,m,approval,t,previous,now=
   d.expectedBoardSha256===t.expectedBoardSha256&&
   pilotHex(d.mutationValuesSha256)&&pilotUuid(d.executionId)&&pilotUuid(d.requestId)&&
   d.maximumMutationAttempts===1&&d.automaticallyRetryable===false&&
-  recent(d.boardVerifiedAt,Date.parse(d.createdAt))&&when(d.createdAt,now),
+  (itemScope||d.readbackScope===undefined)&&
+  recent(verifiedAt,Date.parse(d.createdAt))&&when(d.createdAt,now),
   'V3 szinkron: ervenytelen vagy serult feladat-elojegyzes.');
+ if(itemScope)ok(d.boardVerifiedAt===undefined&&
+  d.sourceItemSha256===await sha(stable(pilotTask(t.before))),
+  'Vn szinkron: a feladat elozetes visszaolvasasa elter.');
  return d;
 }
 export async function validateVersionedSyncResult(pair,ahead,m,approval,t,now=Date.now()){
  await checkVersionedApprovalFile(pair,m.boardId,m.version,'sync',m.names.result(t.step));
  const d=pair.document,a=ahead.document,base=versionedSyncCommon(m,approval);
+ const itemScope=a.readbackScope==='ITEM';
  ok(matches(d,base)&&d.format==='mflow-versioned-sync-result'&&
   ['ITEM_READBACK_VERIFIED','ITEM_UNCERTAIN','ABORTED_NO_WRITE'].includes(d.status)&&
   d.step===t.step&&d.taskId===t.taskId&&d.executionId===a.executionId&&
   d.requestId===a.requestId&&d.writeAheadSha256===ahead.receipt.sha256&&
-  d.mutationValuesSha256===a.mutationValuesSha256&&
+  d.mutationValuesSha256===a.mutationValuesSha256&&d.readbackScope===a.readbackScope&&
   [0,1].includes(d.mutationAttempts)&&typeof d.replyConfirmed==='boolean'&&
   typeof d.itemReadbackMatches==='boolean'&&
   typeof d.fullBoardReadbackMatches==='boolean'&&
@@ -68,11 +78,12 @@ export async function validateVersionedSyncResult(pair,ahead,m,approval,t,now=Da
   Date.parse(d.checkedAt)>=Date.parse(a.createdAt),
   'V3 szinkron: ervenytelen eredmenynaplo.');
  ok(d.itemReadbackMatches===(d.itemReadbackSha256===t.expectedItemSha256)&&
-   d.fullBoardReadbackMatches===(d.boardReadbackSha256===t.expectedBoardSha256),
+   (itemScope?d.boardReadbackSha256===null&&d.fullBoardReadbackMatches===false:
+    d.fullBoardReadbackMatches===(d.boardReadbackSha256===t.expectedBoardSha256)),
   'V3 szinkron: ellentmondo feladat/board visszaolvasas.');
  if(d.status==='ITEM_READBACK_VERIFIED')
   ok(d.mutationAttempts===1&&d.replyConfirmed===true&&
-   d.itemReadbackMatches&&d.fullBoardReadbackMatches&&d.error===null,
+   d.itemReadbackMatches&&(itemScope||d.fullBoardReadbackMatches)&&d.error===null,
    'V3 szinkron: a feladat nincs teljesen visszaellenorizve.');
  else ok(typeof d.error==='string'&&d.error.length>0&&
    (d.status==='ABORTED_NO_WRITE'?d.mutationAttempts===0:
@@ -88,6 +99,34 @@ export async function versionedSyncGeneration(report){
   report.records.map(r=>[r.step,r.ahead?.receipt.sha256||null,
    r.result?.receipt.sha256||null]),
   report.final?.receipt.sha256||null]));
+}
+async function summarizeProgress(report,verified,previous,expectedBoardSha256,status){
+ const {model,approved,approval,records}=report;
+ const ledgerSha256=await sha(stable([approval.receipt.sha256,
+  records.map(r=>[r.step,r.ahead?.receipt.sha256||null,
+   r.result?.receipt.sha256||null])]));
+ return {model,status,verifiedTaskCount:verified,
+  remainingTaskCount:model.changedTaskCount-verified,
+  expectedBoardSha256,previousResultSha256:previous,
+  ledgerSha256,next:model.targets[verified]||null,
+  approvedSha256:approved.receipt.sha256,
+  approvalReceiptSha256:approval.receipt.sha256,
+  generationSha256:await versionedSyncGeneration(report)};
+}
+// report and state must be the previously verified prefix in this connection.
+export async function advanceVersionedSyncResult(report,state,row,now=Date.now()){
+ const t=state.next,verified=state.verifiedTaskCount;
+ ok(state.status==='READY_TO_SYNC'&&state.model===report.model&&t&&
+  report.records.length===verified&&row.step===t.step&&!report.final,
+  'A Vn eredmeny nem a kovetkezo igazolt naplosor.');
+ await validateVersionedSyncAhead(row.ahead,report.model,report,t,state.previousResultSha256,now);
+ const result=await validateVersionedSyncResult(row.result,row.ahead,report.model,report,t,now);
+ const updated={...report,records:[...report.records,row]};
+ if(result.status!=='ITEM_READBACK_VERIFIED')
+  return {report:updated,state:await summarizeProgress(updated,verified,state.previousResultSha256,
+   state.expectedBoardSha256,'MANUAL_REVIEW_REQUIRED')};
+ return {report:updated,state:await summarizeProgress(updated,verified+1,row.result.receipt.sha256,
+  t.expectedBoardSha256,state.remainingTaskCount===1?'READY_TO_CLOSE':'READY_TO_SYNC')};
 }
 export async function inspectVersionedSyncCycle(report,now=Date.now()){
  const {model:m,freeze,approved,approval,records,final}=report||{};
@@ -123,16 +162,7 @@ export async function inspectVersionedSyncCycle(report,now=Date.now()){
  }
  if(status!=='MANUAL_REVIEW_REQUIRED')
   status=verified===m.changedTaskCount?'READY_TO_CLOSE':'READY_TO_SYNC';
- const ledgerSha256=await sha(stable([approval.receipt.sha256,
-  records.map(r=>[r.step,r.ahead?.receipt.sha256||null,
-   r.result?.receipt.sha256||null])]));
- const state={model:m,status,verifiedTaskCount:verified,
-  remainingTaskCount:m.changedTaskCount-verified,
-  expectedBoardSha256,previousResultSha256:previous,
-  ledgerSha256,next:m.targets[verified]||null,
-  approvedSha256:approved.receipt.sha256,
-  approvalReceiptSha256:approval.receipt.sha256,
-  generationSha256:await versionedSyncGeneration(report)};
+ const state=await summarizeProgress(report,verified,previous,expectedBoardSha256,status);
  if(final){
   ok(status==='READY_TO_CLOSE','V3 lezaro nyugta nem teljes naplo utan.');
   await checkVersionedApprovalFile(final,m.boardId,m.version,'sync',m.names.completed);
@@ -141,7 +171,7 @@ export async function inspectVersionedSyncCycle(report,now=Date.now()){
    d.format==='mflow-versioned-sync-final'&&d.status===completedSyncStatus(m.version)&&
    d.verifiedTaskCount===m.changedTaskCount&&
    d.totalTaskCount===m.taskCount&&d.remainingTaskCount===0&&
-   d.ledgerSha256===ledgerSha256&&d.lastResultSha256===previous&&
+   d.ledgerSha256===state.ledgerSha256&&d.lastResultSha256===previous&&
    d.boardReadbackSha256===m.finalBoardSha256&&
    d.fullBoardReadbackMatches===true&&d.approvedExactMatch===true&&
    d.automaticallyRetryable===false&&when(d.createdAt,now)&&
@@ -152,7 +182,12 @@ export async function inspectVersionedSyncCycle(report,now=Date.now()){
  return state;
 }
 export function makeVersionedSyncAhead(m,approval,state,args,now=Date.now()){
- requireVersionedSyncBoard(args,state,now);
+ const itemScope=args?.readbackScope==='ITEM';
+ if(itemScope){
+  requireVersionedSyncState(args,state);
+  ok(pilotHex(args.sourceItemSha256)&&recent(args.itemVerifiedAt,now),
+   'Vn szinkron: friss feladatallapot szukseges.');
+ }else requireVersionedSyncBoard(args,state,now);
  const t=state.next;
  ok(state.status==='READY_TO_SYNC'&&t&&args.step===t.step&&
   args.taskId===t.taskId&&pilotHex(args.mutationValuesSha256)&&
@@ -164,7 +199,9 @@ export function makeVersionedSyncAhead(m,approval,state,args,now=Date.now()){
   previousResultSha256:state.previousResultSha256,
   mutationValuesSha256:args.mutationValuesSha256,
   sourceBoardSha256:t.sourceBoardSha256,expectedBoardSha256:t.expectedBoardSha256,
-  boardVerifiedAt:args.boardVerifiedAt,createdAt:new Date(now).toISOString(),
+  ...(itemScope?{readbackScope:'ITEM',sourceItemSha256:args.sourceItemSha256,
+   itemVerifiedAt:args.itemVerifiedAt}:{boardVerifiedAt:args.boardVerifiedAt}),
+  createdAt:new Date(now).toISOString(),
   maximumMutationAttempts:1,automaticallyRetryable:false};
 }
 export function makeVersionedSyncFinal(m,approval,state,args,now=Date.now()){

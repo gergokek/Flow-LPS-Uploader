@@ -39,3 +39,5 @@ Controlled Pages deployment retry after HTTP 500 in run 45652299925; application
 2026-12-08 paired TEST release. Publish first V1 DRAFT from verified Approved V0 and resume interrupted creation under /test/. Paired Flow source 8111d3663e35ebaa5b83d28b7dd8128027d31fef. V1 creation remains an explicit Flow and Uploader operation.
 
 2026-12-08 TEST preview release. Verify draft revision evidence once, check fresh SharePoint inventory before and after append, and retain SHA-256/eTag readback of the new file.
+
+2026-12-08 paired TEST release. Reuse verified approval and journal evidence during Vn sync; negotiate item-only readback with the updated Flow and require a full board match before final closure.
