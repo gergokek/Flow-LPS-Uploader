@@ -35,3 +35,5 @@ Controlled Pages deployment retry after HTTP 500 in run 45652299925; application
 2026-12-08 paired TEST release. Publish authenticated project-folder preparation under /test/ for the configured TEST board and SharePoint document library. Paired Flow source 706c38cce55e8306eceb50b54bac641683c66e05. Folder creation remains an explicit operation in the Uploader.
 
 2026-12-08 paired TEST release. Publish the Approved V0 consent and verified SharePoint save under /test/. Paired Flow source a0fb33c8e29e6fdc0ee5a04e58184e69d1e42016. Approved V0 remains an explicit operation and V1 is still separate.
+
+2026-12-08 paired TEST release. Publish first V1 DRAFT from verified Approved V0 and resume interrupted creation under /test/. Paired Flow source 8111d3663e35ebaa5b83d28b7dd8128027d31fef. V1 creation remains an explicit Flow and Uploader operation.
