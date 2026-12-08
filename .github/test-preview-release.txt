@@ -29,3 +29,5 @@ Controlled Pages deployment retry after HTTP 500 in run 45652299925; application
 2026-12-03 current TEST board bridge correction. Accept board 5109233675 via origin/nonce-bound opener; Uploader /test/ uses opener-provided board ID, legacy 5107075373 remains supported. No project data mutation on deploy.
 
 2026-12-03 sign-in readiness handoff. The authenticated /test/ Uploader now notifies the origin/nonce-bound Monday opener after Microsoft login; project-version discovery waits for this event. Read-only and no project data writes during deployment.
+
+2026-12-08 paired TEST release. Publish the Approved V0-based Vx reader and configured board and drive binding under /test/. Paired Flow source c9425a6f9a75706dde4d6aa2681ea6c01c67a5e7. Acceptance is read-only.
