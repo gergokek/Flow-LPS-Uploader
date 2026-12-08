@@ -43,13 +43,23 @@ export function createVersionedDraftStore({version,inspectSource,read,list,creat
    'A verzios DRAFT forrasa masik ciklushoz tartozik.');
   return {evidence,model};
  }
- async function scan(model){
-  guard();const n=successorNames(model.boardId,version);
-  const [sessionFiles,draftFiles,approvedFiles,syncFiles]=await Promise.all([
-   list(n.layout.session),list(n.layout.drafts),
-   list(n.layout.approved),list(n.layout.sync)]);
-  ok([sessionFiles,draftFiles,approvedFiles,syncFiles].every(Array.isArray),
+ async function readInventory(layout){
+  guard();
+  const files=await Promise.all([
+   list(layout.session),list(layout.drafts),list(layout.approved),list(layout.sync)]);
+  guard();
+  ok(files.every(Array.isArray),
    'Hibas verzios SharePoint fajllista.');
+  return files;
+ }
+ async function checkInventory(layout,expected,message){
+  const observed=await readInventory(layout);
+  ok(expected.every((files,i)=>catalog(files)===catalog(observed[i])),message);
+ }
+ async function scan(model,inventory){
+  guard();const n=successorNames(model.boardId,version);
+  const first=inventory??await readInventory(n.layout);
+  const [sessionFiles,draftFiles,approvedFiles,syncFiles]=first;
   ok(approvedFiles.length===0&&syncFiles.length===0,
    'verzios Approved/Sync fajl letezik: a DRAFT motor nem ellenorizheti, tovabblepes tiltva.');
   for(const group of [sessionFiles,draftFiles]){
@@ -67,9 +77,15 @@ export function createVersionedDraftStore({version,inspectSource,read,list,creat
   ok(sessionFiles.every(f=>expectedSession.has(f.name))&&
     draftFiles.every(f=>allowedDraft(f.name)),
     'Ismeretlen verzios fajl; manualis ellenorzes szukseges.');
+  const listed={session:new Map(sessionFiles.map(f=>[f.name,f])),
+   drafts:new Map(draftFiles.map(f=>[f.name,f]))};
   const pair=async(kind,name)=>{
    const path=namespaced(model,kind,name);
    const file=await read(path);
+   const entry=listed[kind].get(name);
+   ok(!entry&&!file||entry&&file&&entry.id===file.id&&
+     entry.eTag===file.eTag&&entry.name===file.name,
+    'A verzios fajl elter a SharePoint listatol: '+name);
    return wrap(file,path);
   };
   const [manifest,claim,baseline,freeze,approval,closure]=await Promise.all([
@@ -86,9 +102,7 @@ export function createVersionedDraftStore({version,inspectSource,read,list,creat
    const group=sorted.slice(i,i+4);
    revisions.push(...await Promise.all(group.map(f=>pair('drafts',f.name))));
   }
-  ok(catalog(sessionFiles)===catalog(await list(n.layout.session))&&
-     catalog(draftFiles)===catalog(await list(n.layout.drafts)),
-     'verzios fajllista visszaolvasas kozben megvaltozott.');
+  await checkInventory(n.layout,first,'verzios fajllista visszaolvasas kozben megvaltozott.');
   const data={model,manifest,claim,baseline,revisions};
   const state=await inspectSuccessorArtifacts(data,now().getTime());
   // Finalization artifacts freeze draft editing.
@@ -185,8 +199,9 @@ export function createVersionedDraftStore({version,inspectSource,read,list,creat
   entered();
   try{
    const {model}=await source(args);
-   await checkPinned(args,model);
-   const state=await scan(model);
+   const {layout}=successorNames(model.boardId,version);
+   const inventory=await readInventory(layout);
+   const state=await scan(model,inventory);
    ok(state.status==='ACTIVE'&&!state.hasFreeze&&!state.hasApproval&&!state.hasClosure,
     'verzios DRAFT mar zarolt vagy nem letezik.');
    const latest=state.latest,claim=state.claim.document;
@@ -196,12 +211,15 @@ export function createVersionedDraftStore({version,inspectSource,read,list,creat
    const doc=makeNextSuccessorDraft(latest.document,args.updatedDraft,
     model,claim,args.expectedParentSha256);
    await checkPinned(args,model);
-   const reread=await scan(model);
-   ok(reread.status==='ACTIVE'&&!reread.hasFreeze&&
-    reread.latest.receipt.sha256===args.expectedParentSha256,
-    'verzios DRAFT kozben megvaltozott.');
+   // The inventory is pinned to every file read during scan. A last metadata
+   // check catches a concurrent revision, freeze or other change before create.
+   await checkInventory(layout,inventory,'verzios DRAFT kozben megvaltozott.');
    const pair=await write(model,'drafts',draftFileName(version,doc.version),doc);
-   const after=await scan(model);
+   const after=await inspectSuccessorArtifacts({...state,
+    revisions:[...state.revisions,pair]},now().getTime());
+   const [sessionFiles,draftFiles,approvedFiles,syncFiles]=inventory;
+   await checkInventory(layout,[sessionFiles,[...draftFiles,pair.receipt],approvedFiles,syncFiles],
+    'A verzios revizio mentese utan a fajllista elter.');
    ok(after.revision===doc.version&&after.latest.receipt.sha256===pair.receipt.sha256,
     'A verzios revizio mentese nem igazolt.');
    return {status:'SAVED',boardId:model.boardId,planVersion:version,revision:doc.version,

@@ -21,14 +21,16 @@ function data(){
   createdBy:identity.createdBy,taskCount:1,completedAt:'2026-11-25T00:00:00Z'};
  return m;
 }
-function fixture({failAt='',boardChanged=false}={}){
+function fixture({failAt='',boardChanged=false,onPin,onCreate}={}){
  const files=new Map(),writes=[],model=data();let folders=0,boardReads=0;
+ const calls={read:0,list:0,pin:0};
  const deps={boardId,version:3,
   version:3,inspectSource:async()=>({status:'V2_SYNC_COMPLETED'}),
   sourceVerifier:async()=>structuredClone(model),
-  read:async path=>structuredClone(files.get(path)||null),
-  list:async dir=>[...files.entries()].filter(([key])=>key.startsWith(dir+'/')&&
-   !key.slice(dir.length+1).includes('/')).map(([,file])=>({id:file.id,name:file.name,eTag:file.eTag})),
+  read:async path=>{calls.read++;return structuredClone(files.get(path)||null);},
+  list:async dir=>{calls.list++;return [...files.entries()].filter(([key])=>key.startsWith(dir+'/')&&
+   !key.slice(dir.length+1).includes('/')).map(([,file])=>({id:file.id,name:file.name,eTag:file.eTag}));},
+  checkPinned:async()=>{calls.pin++;await onPin?.(files);},
   create:async(path,doc)=>{
    assert.ok(path.startsWith('Projects/5107075373/Versions/V0003/'));
    assert.equal(files.has(path),false,'Cannot overwrite stored file');
@@ -37,6 +39,7 @@ function fixture({failAt='',boardChanged=false}={}){
     verification:'content-sha256-and-etag'};
    files.set(path,{value:structuredClone(doc),...receipt});
    writes.push(receipt.name);
+   await onCreate?.(files,receipt);
    if(receipt.name===failAt)throw Error('Simulated lost SharePoint response');
    return receipt;
   },
@@ -50,7 +53,7 @@ function fixture({failAt='',boardChanged=false}={}){
   boardFingerprint:model.fingerprint,boardVerifiedAt:new Date().toISOString(),
   userConfirmed:true});
  const store=()=>createVersionedDraftStore(deps);
- return {files,writes,model,store,args,folderCount:()=>folders,boardReads:()=>boardReads};
+ return {files,writes,model,store,args,calls,folderCount:()=>folders,boardReads:()=>boardReads};
 }
 test('verified V3 begin creates exactly manifest, claim, baseline; repeat is read-only',async()=>{
  const x=fixture();const s=x.store();const initial=await s.inspect(identity);
@@ -84,15 +87,45 @@ test('revised V3 draft stored in same version folder, with strict parent SHA',as
  const d=structuredClone(init.baseline.document);
  d.version=1;d.history=[{revision:1,type:'edit',at:new Date().toISOString()}];
  d.working[0].note='V3 first edit';
+ const before={...x.calls};
  const saved=await s.append({...identity,updatedDraft:d,expectedSessionId:uuid,
   expectedParentSha256:init.baseline.receipt.sha256});
  assert.equal(saved.versionLabel,'V3.1');
  assert.equal(saved.receipt.path,'Projects/5107075373/Versions/V0003/Drafts/draft-v3-r000001.json');
+ assert.deepEqual({read:x.calls.read-before.read,list:x.calls.list-before.list,
+  pin:x.calls.pin-before.pin},{read:6,list:16,pin:1});
  assert.equal(x.writes.length,4);
  await assert.rejects(x.store().append({...identity,updatedDraft:d,expectedSessionId:uuid,
   expectedParentSha256:init.baseline.receipt.sha256}));
  const latest=await x.store().inspect(identity);
  assert.equal(latest.status,'ACTIVE');assert.equal(latest.revision,1);
+});
+test('append stops when the inventory changes before the revision is written',async()=>{
+ let editing=false;
+ const x=fixture({onPin:files=>{
+  if(editing)files.get('Projects/5107075373/Versions/V0003/Drafts/draft-v3.json').eTag='new-etag';
+ }}),s=x.store(),init=await s.begin(x.args());
+ editing=true;
+ const d=structuredClone(init.baseline.document);
+ d.version=1;d.history=[{revision:1,type:'edit',at:new Date().toISOString()}];
+ await assert.rejects(s.append({...identity,updatedDraft:d,expectedSessionId:uuid,
+  expectedParentSha256:init.baseline.receipt.sha256}),/DRAFT kozben megvaltozott/);
+ assert.equal(x.writes.length,3);
+});
+test('append does not report success when finalization appears after upload',async()=>{
+ const x=fixture({onCreate:(files,receipt)=>{
+  if(receipt.name!=='draft-v3-r000001.json')return;
+  const name='session-v3-freeze.json';
+  files.set('Projects/5107075373/Versions/V0003/Session/'+name,
+   {name,id:'new-freeze-id',eTag:'new-freeze-etag'});
+ }}),s=x.store(),init=await s.begin(x.args());
+ const d=structuredClone(init.baseline.document);
+ d.version=1;d.history=[{revision:1,type:'edit',at:new Date().toISOString()}];
+ const append={...identity,updatedDraft:d,expectedSessionId:uuid,
+  expectedParentSha256:init.baseline.receipt.sha256};
+ await assert.rejects(s.append(append),/mentese utan a fajllista elter/);
+ await assert.rejects(s.append(append),/Bizonytalan mentes/);
+ assert.equal(x.writes.length,4);
 });
 test('board drift or missing authorization writes absolutely no new session files',async()=>{
  const bad=fixture({boardChanged:true});
