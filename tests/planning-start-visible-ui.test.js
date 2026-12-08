@@ -9,7 +9,7 @@ test('V3 start consent is visibly mounted before the Uploader status output',()=
  const output=html.indexOf('id="approvedV1SyncResult"');
  const section=html.indexOf('id="approvedV1Sync"');
  assert.ok(section>=0&&host>section&&output>host);
- assert.match(html,/V3 DRAFT indításának külön Uploader-jóváhagyása/);
+ assert.match(html,/DRAFT indításának Uploader-jóváhagyása/);
  assert.match(app,/host:planningStartConsentHost,state,isCurrent:current/);
  assert.doesNotMatch(app,/requestPlanningStartConsent\(\{\s*host:approvedV1SyncOutput\.parentElement/);
 });

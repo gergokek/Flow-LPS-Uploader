@@ -2,55 +2,88 @@ import {versionLayout,VERSION_FOLDERS,VERSION_ROOT,versionFolder} from './versio
 // Project folder provisioning on the top-level, Microsoft-authenticated page.
 // No Monday API calls; no overwrite or deletion of existing SharePoint files.
 export const PROJECT_FOLDERS=Object.freeze(['Draft-Plans','Approved-Plans','Sync-Status','Backups','Logs']);
-export function createProjectStorage({driveId,getAccessToken,fetcher=fetch}={}){
- if(typeof driveId!=='string'||!driveId.startsWith('b!')||typeof getAccessToken!=='function'||typeof fetcher!=='function')throw new Error('Hibas Graph tarhely konfiguracio.');
+const VERSIONED_PROJECT_FOLDERS=Object.freeze(['Approved-Plans',VERSION_ROOT]);
+export function createProjectStorage({driveId,getAccessToken,fetcher=fetch,assertCurrent=()=>true}={}){
+ if(typeof driveId!=='string'||!/^b![-_A-Za-z0-9]+$/.test(driveId)||
+    [getAccessToken,fetcher,assertCurrent].some(fn=>typeof fn!=='function'))
+  throw Error('Hibás SharePoint-tárhelykonfiguráció.');
  const root='https://graph.microsoft.com/v1.0/drives/'+encodeURIComponent(driveId);
+ const guard=()=>{
+  if(assertCurrent()!==true)throw Error('A Microsoft-fiók vagy a projektkapcsolat megváltozott.');
+ };
  async function request(path,options={}){
-  const token=await getAccessToken();
+  guard();const token=await getAccessToken();guard();
   if(!token)throw new Error('Microsoft bejelentkezes szukseges.');
   const response=await fetcher(root+path,{...options,cache:'no-store',redirect:'error',headers:{Authorization:'Bearer '+token,Accept:'application/json',...options.headers}});
+  guard();
   if(!response.ok){const error=new Error('SharePoint Graph HTTP '+response.status);error.status=response.status;throw error;}
-  return response.json();
+  const value=await response.json();guard();return value;
  }
  async function folder(path,parentId,name,create){
-  let value;
-  try{value=await request('/root:/'+path);}
-  catch(err){
-   if(err.status!==404||!create)throw err;
-   try{value=await request('/items/'+encodeURIComponent(parentId)+'/children',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,folder:{},'@microsoft.graph.conflictBehavior':'fail'})});}
-   catch(e){if(e.status!==409)throw e;value=await request('/root:/'+path);}
+  const address='/root:/'+path.split('/').map(encodeURIComponent).join('/')+
+   '?$select=id,name,folder,parentReference';
+  const read=async()=>{
+   try{return await request(address);}
+   catch(err){if(err.status===404)return null;throw err;}
+  };
+  let value=await read(),created=null;
+  if(!value&&create){
+   try{
+    created=await request('/items/'+encodeURIComponent(parentId)+'/children',{
+     method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({name,folder:{},'@microsoft.graph.conflictBehavior':'fail'})
+    });
+   }catch(err){if(err.status!==409)throw err;}
+   value=await read();
   }
-  if(!value?.id||!value.folder)throw new Error('Nem ervenyes SharePoint mappa: '+path);
+  if(!value&&!create)return null;
+  if(!value?.id||!value.folder||value.name!==name||
+     value.parentReference?.id!==parentId||value.parentReference.driveId!==driveId||
+     (created&&created.id!==value.id))
+   throw Error('A SharePoint-mappa nem ellenőrizhető: '+path);
   return value;
  }
- async function ensure(boardId){
-  if(typeof boardId!=='string'||!/^\d{5,20}$/.test(boardId))throw new Error('Ervenytelen Monday Board ID.');
+ async function projectFolder(boardId,create){
+  if(typeof boardId!=='string'||!/^\d{5,20}$/.test(boardId))throw Error('Érvénytelen Monday Board ID.');
   const library=await request('/root?$select=id,folder');
-  if(!library?.id||!library.folder)throw new Error('Hibas dokumentumtar.');
-  const projects=await folder('Projects',library.id,'Projects',true);
-  const project=await folder('Projects/'+boardId,projects.id,boardId,true);
-  for(const name of PROJECT_FOLDERS)await folder('Projects/'+boardId+'/'+name,project.id,name,true);
-  return {boardId,path:'Projects/'+boardId,folders:[...PROJECT_FOLDERS],verification:'folder-metadata'};
+  if(!library?.id||!library.folder)throw Error('Hibás SharePoint-dokumentumtár.');
+  const projects=await folder('Projects',library.id,'Projects',create);
+  return projects?folder('Projects/'+boardId,projects.id,boardId,create):null;
+ }
+ async function ensure(boardId){
+  const project=await projectFolder(boardId,true),path='Projects/'+boardId;
+  for(const name of PROJECT_FOLDERS)await folder(path+'/'+name,project.id,name,true);
+  return {boardId,path,folders:[...PROJECT_FOLDERS],verification:'folder-metadata'};
+ }
+ async function versionedProject(boardId,create){
+  const path='Projects/'+boardId,project=await projectFolder(boardId,create);
+  if(!project)return {boardId,path,ready:false};
+  const folders=[];
+  for(const name of VERSIONED_PROJECT_FOLDERS){
+   if(await folder(path+'/'+name,project.id,name,create))folders.push(name);
+  }
+  return {boardId,path,folders,ready:folders.length===VERSIONED_PROJECT_FOLDERS.length,
+   verification:'folder-metadata',filesCreated:0,mondayWrites:0};
  }
 
- // New versions (V3+) have their own independent evidence tree.
- // Provisioning creates ONLY empty folders, never copies, moves or edits data.
+ // Individual version directories are prepared by the version start action.
  async function ensureVersion(boardId,version){
   const layout=versionLayout(boardId,version);
-  if(layout.legacy)return Object.freeze({...await ensure(boardId),version,legacy:true});
-  await ensure(boardId);
-  const project=await folder('Projects/'+boardId,'unused',boardId,false);
-  const versions=await folder('Projects/'+boardId+'/'+VERSION_ROOT,project.id,VERSION_ROOT,true);
+  const project=await projectFolder(boardId,true);
+  await folder(layout.root+'/Approved-Plans',project.id,'Approved-Plans',true);
+  const versions=await folder(layout.root+'/'+VERSION_ROOT,project.id,VERSION_ROOT,true);
   const versionDir=await folder(layout.versionRoot,versions.id,versionFolder(version),true);
   const ids=new Set();
   for(const name of VERSION_FOLDERS){
    const item=await folder(layout.versionRoot+'/'+name,versionDir.id,name,true);
-   if(ids.has(item.id))throw Error('Duplicate version folder ID.');
+   if(ids.has(item.id))throw Error('Ismétlődő SharePoint-mappaazonosító.');
    ids.add(item.id);
   }
   return Object.freeze({boardId,planVersion:version,path:layout.versionRoot,
    legacy:false,folders:[...VERSION_FOLDERS],manifest:layout.manifest,
    verification:'folder-metadata',filesCreated:0,mondayWrites:0});
  }
- return Object.freeze({ensure,ensureVersion});
+ return Object.freeze({ensure,ensureVersion,
+  inspectVersionedProject:boardId=>versionedProject(boardId,false),
+  ensureVersionedProject:boardId=>versionedProject(boardId,true)});
 }

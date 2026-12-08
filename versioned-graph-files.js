@@ -179,7 +179,7 @@ export function createVersionedGraphFiles({boardId,version,driveId,
   guard();return {name:stored.name,path,id:stored.id,eTag:stored.eTag,
    sha256:stored.sha256,verification:'content-sha256-and-etag'};
  }
- const provision=createProjectStorage({driveId,getAccessToken,fetcher});
+ const provision=createProjectStorage({driveId,getAccessToken,fetcher,assertCurrent});
  const ensureFolders=async(id,v)=>{
   ok(id===boardId&&v===version,'V3 mappacel megvaltozott.');
   guard();return provision.ensureVersion(id,v);

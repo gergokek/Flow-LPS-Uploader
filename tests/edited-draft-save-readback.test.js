@@ -17,7 +17,9 @@ async function fixture(){
  return {content,validated,bytes:new TextEncoder().encode(content)};
 }
 function mock(content,{corrupt=false,etagChange=false,cors=false,wrongId=false}={}){
- const calls=[],folders=new Map([['',{id:'root',folder:{}}],['Projects',{id:'projects',folder:{}}]]);
+ const calls=[],folders=new Map([['',{id:'root',folder:{}}],['Projects',{
+  id:'projects',name:'Projects',folder:{},parentReference:{id:'root',driveId}
+ }]]);
  const fileId='item-v4';
  let checks=0;
  const payload=new TextEncoder().encode(corrupt?content.replace('2026-11-30','2026-11-29'):content);
@@ -35,7 +37,7 @@ function mock(content,{corrupt=false,etagChange=false,cors=false,wrongId=false}=
    const parentId=url.match(/\/items\/([^/]+)\/children/)[1];
    const parent=[...folders].find(([,v])=>v.id===parentId)?.[0];
    const name=JSON.parse(opt.body).name,path=parent?parent+'/'+name:name;
-   const item={id:'folder-'+folders.size,folder:{}};
+   const item={id:'folder-'+folders.size,name,folder:{},parentReference:{id:parentId,driveId}};
    folders.set(path,item);
    return {ok:true,json:async()=>item};
   }
@@ -44,7 +46,7 @@ function mock(content,{corrupt=false,etagChange=false,cors=false,wrongId=false}=
   if(url.includes('/root:/Projects/'+boardId+'/Draft-Plans/'+filename))
    return {ok:true,json:async()=>metadata()};
   if(url.endsWith('/items/'+fileId))return {ok:true,json:async()=>metadata()};
-  const path=url.includes('/root?')?'':decodeURIComponent(url.split('/root:/')[1]||'');
+  const path=decodeURIComponent(new URL(url).pathname.split('/root:/')[1]||'');
   const item=folders.get(path);
   return item?{ok:true,json:async()=>item}:{ok:false,status:404};
  };

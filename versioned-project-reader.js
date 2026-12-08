@@ -71,7 +71,8 @@ export function createVersionedProjectReader({
     preparedFolders:[...(first.preparedFolders||[])],readOnly:true,mondayWrites:0,startEnabled:false});
   };
   if(!last)return finish({status:'BLOCKED',action:'MANUAL_REVIEW',planVersion:1,
-   revision:null,boardMatches:false,reason:'Nincs meglévo verziozott ciklus. A V0 → V1 inditas kulon fazis.'});
+   revision:null,boardMatches:false,initialPlanRequired:true,
+   reason:'Ehhez a projekthez még nincs verziózott terv. Az első DRAFT indításához ellenőrzött Approved V0 szükséges.'});
   approvedV0=await readApprovedV0();check();
   if(!approvedV0)return finish({status:'BLOCKED',action:'MANUAL_REVIEW',planVersion:last,
    revision:null,boardMatches:false,reason:'A projekt sajat Approved V0 bizonyiteka hianyzik.'});

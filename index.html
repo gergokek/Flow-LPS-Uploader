@@ -6,7 +6,7 @@
 <title>M-Flow – DRAFT munkamenet (TEST)</title>
 <link rel="stylesheet" href="./styles.css"><script defer src="./boot-diagnostics.js"></script><script type="module" src="./app.js"></script>
 </head><body><main><h1>M-Flow – DRAFT munkamenet <small class="test-tag">TEST</small></h1>
-<p class="notice"><strong>Aktuális projekt és tervezési munkamenet.</strong> Jelentkezz be Microsoft-fiókkal, majd ellenőrizd és add át a projektkapcsolatot. A Monday felismeri az aktuális tervállapotot; az Uploader csak az aktuális művelethez szükséges jóváhagyást és mentési állapotot mutatja. A kapcsolódás nem ír a boardra.</p>
+<p class="notice">Jelentkezz be Microsoft-fiókkal. A Monday és az Uploader ezután ellenőrzi az aktuális projekt állapotát.</p>
 
 <section><h2>1. Microsoft-bejelentkezés</h2>
 <button type="button" id="login" disabled>Bejelentkezés Microsoft-fiókkal</button>
@@ -14,8 +14,13 @@
 <p class="hint">Csak a felhasználó alapazonosítóit jelenítjük meg; tokent nem írunk ki és nem küldünk a GitHubra. A bejelentkezéshez külön Entra Redirect URI szükséges.</p>
 </section>
 <section><h2>2. Aktuális Monday-projekt</h2>
-<p class="hint">Az új munkamenethez a TEST-projekt és a meglévő SharePoint-mappák használatosak. A munkamenet-kiválasztás nem ír a Monday-boardra.</p>
 <label for="projectBoardId">Monday Board ID</label><input id="projectBoardId" type="text" inputmode="numeric" value="5107075373" maxlength="20" readonly aria-readonly="true">
+<div id="projectProvisioning" hidden>
+<h3>SharePoint-projektmappák</h3>
+<p class="hint">Az előkészítés a board saját projektmappáját, az Approved V0 mappáját és a verziók gyökérmappáját hozza létre.</p>
+<button type="button" id="prepareVersionedProject" disabled>SharePoint-projektmappák előkészítése</button>
+<output id="projectProvisioningResult" role="status" aria-live="polite"></output>
+</div>
 <details><summary>Projektmappák előkészítése (csak első használatkor)</summary><button type="button" id="setupProject" disabled>Projektmappák előkészítése a SharePointon</button>
 <output id="projectResult" role="status" aria-live="polite">Még nem történt projektmappa-ellenőrzés.</output></details>
 <details id="versionStoragePreview"><summary>Új tervverziók SharePoint-mappái (V3-tól)</summary>
@@ -27,8 +32,8 @@
 <section id="approvedV1Sync"><h2>Projektkapcsolat és aktuális művelet</h2>
 <p class="hint">A kapcsolódás a meglévő SharePoint-előzmények független ellenőrzésével történik. A következő műveletet a Monday választja ki a teljes projektállapotból. Korábbi verziót nem indítunk újra; nincs Monday-írás.</p>
 <button type="button" id="inspectApprovedV1" disabled>Projektkapcsolat ellenőrzése és átadása (0 írás)</button>
-<div id="planningStartConsentHost" role="region" aria-label="V3 DRAFT indításának külön Uploader-jóváhagyása" aria-live="polite"><p class="hint">Az aktuális Monday-művelet külön Uploader-megerősítése itt jelenik meg. A kapcsolódás és az állapotellenőrzés nem jelent jóváhagyást.</p></div>
-<output id="approvedV1SyncResult" role="status" aria-live="polite">A Monday TEST-ből nyisd meg az Uploadert, jelentkezz be, és add át az ellenőrzött projektkapcsolatot. Ettől még nem indul új munkamenet.</output>
+<div id="planningStartConsentHost" role="region" aria-label="DRAFT indításának Uploader-jóváhagyása" aria-live="polite"><p class="hint">Az aktuális Monday-művelet külön Uploader-megerősítése itt jelenik meg.</p></div>
+<output id="approvedV1SyncResult" role="status" aria-live="polite">A projekt állapotának ellenőrzéséhez nyisd meg az Uploadert a Monday TEST nézetből, majd jelentkezz be.</output>
 </section>
 <section id="singleDraftSession"><h2>Aktuális DRAFT állapota</h2>
 <p class="hint">A mappák már rendelkezésre állnak; a projekt kiinduló, szerkesztetlen, jóváhagyott V0 állapotának <code>Approved-Plans/approved-v0.json</code> fájlban kell léteznie. A V0 visszaellenőrzése után V1 indul, majd minden elfogadott módosítás önálló V1.1, V1.2… SharePoint-fájl. Ha a projektnek már van aktív munkamenete, csak annak folytatása engedélyezett. A Monday-board szerkesztés közben nem változik.</p>

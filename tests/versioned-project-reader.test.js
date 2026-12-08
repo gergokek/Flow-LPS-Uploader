@@ -100,6 +100,7 @@ test('missing baseline and empty catalog stay read-only and never enter bootstra
  f.replaceCatalog([]);
  const empty=await f.factory.inspectCurrent(f.args);
  assert.equal(empty.action,'MANUAL_REVIEW');
+ assert.equal(empty.initialPlanRequired,true);
  assert.equal(empty.startEnabled,false);
  await assert.rejects(f.factory.forVersion(1).draft.begin(f.args),/bootstrap/);
  assert.equal(f.files.size,3);

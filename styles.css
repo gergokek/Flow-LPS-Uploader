@@ -27,6 +27,7 @@ details.legacy-tests>section{margin-top:1rem}
 /* Current TEST acceptance: historical controls stay in the DOM only for
    legacy module wiring; they are not exposed in the deployed user UI. */
 .current-planning-test details.legacy-tests,
+.current-planning-test #versionedApprovalStatus,
 .current-planning-test #versionStoragePreview,
 .current-planning-test #setupProject,
 .current-planning-test #setupProject~output,

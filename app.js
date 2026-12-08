@@ -56,6 +56,10 @@ const projectBoard=document.querySelector('#projectBoardId');
 if(testUi){const linkedBoard=new URLSearchParams(location.hash.replace(/^#/,'')).get('board');projectBoard.value=linkedBoard===testBoardId&&/^\d{5,20}$/.test(testBoardId)?linkedBoard:'';projectBoard.readOnly=true;}
 const projectSetup=document.querySelector('#setupProject');
 const projectResult=document.querySelector('#projectResult');
+const projectProvisioningPanel=document.querySelector('#projectProvisioning');
+const projectProvisioningButton=document.querySelector('#prepareVersionedProject');
+const projectProvisioningResult=document.querySelector('#projectProvisioningResult');
+let projectProvisioning=null,projectProvisioningBusy=false;
 const versionFoldersButton=document.querySelector('#setupVersionFolders');
 const versionFoldersResult=document.querySelector('#versionFoldersResult');
 const v3InventoryButton=document.querySelector('#inspectV3ApprovalInventory');
@@ -78,6 +82,10 @@ const msal=new PublicClientApplication({
  cache:{cacheLocation:BrowserCacheLocation.SessionStorage,storeAuthStateInCookie:false}
 });
 function showAccount(account){
+ if(projectProvisioning&&!projectProvisioning.current()){
+  projectProvisioning=null;
+  projectProvisioningPanel.hidden=true;
+ }
  graphButton.disabled=!account;
  document.querySelector('#listStoredSyncCheckpoints').disabled=!account||projectBoard.value.trim()!=='5107075373';
  projectSetup.disabled=!account;
@@ -92,7 +100,8 @@ function showAccount(account){
  draftSaveButton.disabled=!account||!draftTransferText;
  editedSave.disabled=!account||!editedDraftText;
  if(!account){status.textContent='Nincs aktív Microsoft-bejelentkezés. A próba nem kér SharePoint-jogosultságot.';return;}
- status.textContent='Sikeres Microsoft-bejelentkezés.\nNév: '+(account.name||'—')+'\nFiók: '+(account.username||'—')+'\nSharePoint-hozzáférés: a külön tesztgombbal ellenőrizhető.';
+ status.textContent='Sikeres Microsoft-bejelentkezés.\nNév: '+(account.name||'—')+'\nFiók: '+(account.username||'—')+
+  (testUi?'':'\nSharePoint-hozzáférés: a külön tesztgombbal ellenőrizhető.');
  if(testUi&&singleBridge?.active&&singleBridge.ready())singleBridge.notifyAuthenticated();
 }
 msal.initialize().then(()=>{
@@ -883,6 +892,7 @@ const singleBridge=attachSingleDraftSessionBridge({versionedOnly:testUi,testBoar
  throw Error('Ismeretlen V1 pilot muvelet.');
 },onProjectVersionRequest:async({action,payload})=>{
  if(!['planning-inspect','planning-open','planning-consent','planning-begin','planning-open-approved'].includes(action))throw Error('Ismeretlen projektallapot-muvelet.');
+ if(projectProvisioningBusy)throw Error('A SharePoint-tárhely előkészítése folyamatban van.');
  const account=msal.getAllAccounts()[0],boardId=projectBoard.value.trim(),opener=window.opener;
  const current=()=>testUi===true&&!!testDriveId&&boardId===testBoardId&&/^\d{5,20}$/.test(boardId)&&
   projectBoard.value.trim()===boardId&&!!account&&
@@ -896,13 +906,32 @@ const singleBridge=attachSingleDraftSessionBridge({versionedOnly:testUi,testBoar
  const args={boardId,createdBy:account.homeAccountId,editorId:payload.editorId,
   boardFingerprint:payload.boardFingerprint};
  if(action==='planning-inspect'){
+  projectProvisioning=null;
+  projectProvisioningPanel.hidden=true;
   const state=await store.inspectVersionedPlanningState(args);
   if(!current()||state?.readOnly!==true||state.mondayWrites!==0||
      state.startEnabled!==false)
    throw Error('A Vn projektallapot nem teljes vagy a kapcsolat megvaltozott.');
+  let projectStorageReady;
+  if(state.initialPlanRequired===true){
+   const storage=createProjectStorage({
+    driveId:testDriveId,getAccessToken:pickerToken,assertCurrent:current
+   });
+   const proof=await storage.inspectVersionedProject(boardId);
+   if(!current())throw Error('A projektkapcsolat megváltozott.');
+   projectStorageReady=proof.ready;
+   projectProvisioning={boardId,current,store,args,storage};
+   projectProvisioningPanel.hidden=false;
+   projectProvisioningButton.hidden=proof.ready;
+   projectProvisioningButton.disabled=proof.ready;
+   projectProvisioningResult.textContent=proof.ready?
+    'A SharePoint-projektmappák készen állnak.':'A projekttárhely előkészíthető.';
+  }
   approvedV1SyncOutput.textContent='Aktualis projektallapot: '+state.action+
    ', V'+(state.planVersion??'?')+'. Csak olvasas; Monday-iras: 0.';
-  return {...state,boardId};
+  singleDraftOutput.textContent=state.initialPlanRequired?
+   'Az első DRAFT még nem indult el.':'Az aktuális terv műveleteit a Monday nézet mutatja.';
+  return {...state,boardId,projectStorageReady};
  }
  if(action==='planning-open-approved'){
   if(singleSession||singleSessionQueue||
@@ -1035,11 +1064,36 @@ const singleBridge=attachSingleDraftSessionBridge({versionedOnly:testUi,testBoar
 },onStatus:state=>{
  if(state==='ready'){
   showAccount(msal.getAllAccounts()[0]||null);
-  singleDraftOutput.textContent=testUi?'A Monday TEST-kapcsolat létrejött. Jelentkezz be és add át a projektkapcsolatot.':'Kapcsolat létrejött a Monday TEST-alkalmazással. Jelentkezz be, majd hozd létre vagy folytasd a DRAFT-ot.';
+  singleDraftOutput.textContent=testUi?'A Monday TEST-kapcsolat létrejött. Az állapotellenőrzés Microsoft-bejelentkezés után fut.':'Kapcsolat létrejött a Monday TEST-alkalmazással. Jelentkezz be, majd hozd létre vagy folytasd a DRAFT-ot.';
  }
  if(state==='blocked')singleDraftOutput.textContent=
   'A DRAFT-mentés bizonytalan. A munkamenet csak független SharePoint-ellenőrzés után folytatható.';
 }});
+projectProvisioningButton.addEventListener('click',async()=>{
+ const pending=projectProvisioning;
+ if(projectProvisioningBusy||loginPending||!pending?.current())return;
+ projectProvisioningBusy=true;
+ projectProvisioningButton.disabled=true;
+ button.disabled=true;
+ projectProvisioningResult.textContent='A SharePoint-projektmappák ellenőrzése és előkészítése…';
+ try{
+  const state=await pending.store.inspectVersionedPlanningState(pending.args);
+  if(!pending.current()||state.initialPlanRequired!==true)
+   throw Error('A projekt állapota megváltozott. Ellenőrizd újra a Monday nézetben.');
+  const proof=await pending.storage.ensureVersionedProject(pending.boardId);
+  if(!pending.current()||!proof.ready)throw Error('A SharePoint-tárhely nem igazolható.');
+  projectProvisioningButton.hidden=true;
+  projectProvisioningResult.textContent='A SharePoint-tárhely előkészítve.\n'+
+   proof.path+'\nMappák: '+proof.folders.join(', ')+
+   '\nA Monday nézetben futtasd újra az aktuális terv ellenőrzését.';
+ }catch(error){
+  projectProvisioningResult.textContent='A tárhely előkészítése megállt. '+String(error?.message||error);
+ }finally{
+  projectProvisioningBusy=false;
+  button.disabled=false;
+  projectProvisioningButton.disabled=!pending.current()||projectProvisioningButton.hidden;
+ }
+});
 function singleStoreFor(account,boardId,versionedOnly=false){
  const originalId=account.homeAccountId,tenant=account.tenantId;
  return createSingleDraftSessionStore({boardId,driveId:versionedOnly?testDriveId:driveId,versionedOnly,
