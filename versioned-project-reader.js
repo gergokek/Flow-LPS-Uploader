@@ -70,9 +70,21 @@ export function createVersionedProjectReader({
    return Object.freeze({...fields,boardId,verifiedVersionCount:verifiedCount,
     preparedFolders:[...(first.preparedFolders||[])],readOnly:true,mondayWrites:0,startEnabled:false});
   };
-  if(!last)return finish({status:'BLOCKED',action:'MANUAL_REVIEW',planVersion:1,
-   revision:null,boardMatches:false,initialPlanRequired:true,
-   reason:'Ehhez a projekthez még nincs verziózott terv. Az első DRAFT indításához ellenőrzött Approved V0 szükséges.'});
+  if(!last){
+   approvedV0=await readApprovedV0();check();
+   let initialV0Status='MISSING';
+   if(approvedV0){
+    const model=await inspectProjectPredecessor({predecessor:{approvedV0,cycles:[]},
+     version:1,boardId,editorId,createdBy,now:now().getTime()});
+    initialV0Status=model.fingerprint===boardFingerprint?'VERIFIED':'BOARD_MISMATCH';
+   }
+   return finish({status:'BLOCKED',action:'MANUAL_REVIEW',planVersion:1,
+    revision:null,boardMatches:initialV0Status==='VERIFIED',initialPlanRequired:true,
+    initialV0Status,initialV0Sha256:approvedV0?.sha256??null,
+    reason:initialV0Status==='VERIFIED'?'A projekt Approved V0 fájlja igazolt.':
+     initialV0Status==='BOARD_MISMATCH'?'A meglévő Approved V0 eltér a jelenlegi Monday-boardtól.':
+     'Az első DRAFT előtt a projekt Approved V0 fájlját kell elkészíteni.'});
+  }
   approvedV0=await readApprovedV0();check();
   if(!approvedV0)return finish({status:'BLOCKED',action:'MANUAL_REVIEW',planVersion:last,
    revision:null,boardMatches:false,reason:'A projekt sajat Approved V0 bizonyiteka hianyzik.'});

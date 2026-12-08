@@ -34,7 +34,7 @@ export function inspectV0(value,boardId){
   Array.isArray(working)&&working.length===base.tasks.length&&
   stable(working)===stable(base.tasks)&&
   value.sourceFingerprint===fingerprint(base),
-  'A manuálisan feltöltött V0 nem teljes, módosítatlan Approved Plan.');
+  'Az Approved V0 nem teljes, módosítatlan kiinduló terv.');
  const ids=base.tasks.map(t=>t.id);
  requireValid(ids.every(t=>typeof t==='string'&&/^\d+$/.test(t))&&
   new Set(ids).size===ids.length,'A V0 feladatainak azonosítói érvénytelenek.');

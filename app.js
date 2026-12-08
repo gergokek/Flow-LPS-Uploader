@@ -71,6 +71,7 @@ const inspectApprovedV1Button=document.querySelector('#inspectApprovedV1');
 const approvedV1SyncOutput=document.querySelector('#approvedV1SyncResult');
 const planningStartConsentHost=document.querySelector('#planningStartConsentHost');
 const planningStartPermit=createPlanningStartPermit();
+let initialV0Permit=null;
 let draftTransferText=null;
 const draftSaveButton=document.querySelector('#saveDraft');
 const draftSaveResult=document.querySelector('#draftSaveResult');
@@ -891,7 +892,9 @@ const singleBridge=attachSingleDraftSessionBridge({versionedOnly:testUi,testBoar
  }
  throw Error('Ismeretlen V1 pilot muvelet.');
 },onProjectVersionRequest:async({action,payload})=>{
- if(!['planning-inspect','planning-open','planning-consent','planning-begin','planning-open-approved'].includes(action))throw Error('Ismeretlen projektallapot-muvelet.');
+ if(!['planning-inspect','initial-v0-consent','initial-v0-save','planning-open',
+  'planning-consent','planning-begin','planning-open-approved'].includes(action))
+  throw Error('Ismeretlen projektállapot-művelet.');
  if(projectProvisioningBusy)throw Error('A SharePoint-tárhely előkészítése folyamatban van.');
  const account=msal.getAllAccounts()[0],boardId=projectBoard.value.trim(),opener=window.opener;
  const current=()=>testUi===true&&!!testDriveId&&boardId===testBoardId&&/^\d{5,20}$/.test(boardId)&&
@@ -902,10 +905,11 @@ const singleBridge=attachSingleDraftSessionBridge({versionedOnly:testUi,testBoar
  if(!current()||!/^[0-9]+$/.test(payload?.editorId||'')||
     typeof payload?.boardFingerprint!=='string'||!payload.boardFingerprint)
   throw Error('A read-only projektallapot-kapcsolat nem hitelesitheto.');
- const store=singleStoreFor(account,boardId,true);
+ const store=singleStoreFor(account,boardId,true,current);
  const args={boardId,createdBy:account.homeAccountId,editorId:payload.editorId,
   boardFingerprint:payload.boardFingerprint};
  if(action==='planning-inspect'){
+  initialV0Permit=null;
   projectProvisioning=null;
   projectProvisioningPanel.hidden=true;
   const state=await store.inspectVersionedPlanningState(args);
@@ -932,6 +936,50 @@ const singleBridge=attachSingleDraftSessionBridge({versionedOnly:testUi,testBoar
   singleDraftOutput.textContent=state.initialPlanRequired?
    'Az első DRAFT még nem indult el.':'Az aktuális terv műveleteit a Monday nézet mutatja.';
   return {...state,boardId,projectStorageReady};
+ }
+ if(action==='initial-v0-consent'){
+  initialV0Permit=null;
+  const taskCount=payload.taskCount;
+  if(!Number.isSafeInteger(taskCount)||taskCount<1)
+   throw Error('Az Approved V0 teljes feladatlistája szükséges.');
+  const state=await store.inspectVersionedPlanningState(args);
+  const storage=createProjectStorage({
+   driveId:testDriveId,getAccessToken:pickerToken,assertCurrent:current
+  });
+  if(state.initialPlanRequired!==true||state.initialV0Status!=='MISSING'||
+     !(await storage.inspectVersionedProject(boardId)).ready||!current())
+   throw Error('Az Approved V0 mentése jelenleg nem indítható. Ellenőrizd a projekt állapotát.');
+  const confirmed=await requestPlanningStartConsent({
+   host:planningStartConsentHost,state,isCurrent:current,initialV0TaskCount:taskCount
+  });
+  if(!confirmed||!current())throw Error('Az Approved V0 jóváhagyása megszakadt.');
+  const permitId=crypto.randomUUID();
+  initialV0Permit={permitId,...args,taskCount,issuedAt:Date.now(),current,storage};
+  approvedV1SyncOutput.textContent='Az Approved V0 jóváhagyva. A mentés előtt a Monday újra ellenőrzi a boardot.';
+  return {status:'V0_CONFIRMED_AWAITING_BOARD',boardId,permitId,mondayWrites:0,readOnly:true};
+ }
+ if(action==='initial-v0-save'){
+  const permit=initialV0Permit;
+  initialV0Permit=null;
+  const at=Date.parse(payload.boardVerifiedAt),now=Date.now();
+  if(!permit?.current()||permit.permitId!==payload.permitId||
+     Object.keys(args).some(key=>args[key]!==permit[key])||
+     !Number.isFinite(at)||at<permit.issuedAt-5000||at>now+5000||now<permit.issuedAt||
+     now-permit.issuedAt>120000||
+     !(await permit.storage.inspectVersionedProject(boardId)).ready||!current())
+   throw Error('Az Approved V0 jóváhagyása lejárt, vagy a boardkapcsolat megváltozott.');
+  approvedV1SyncOutput.textContent='Az Approved V0 mentése és visszaellenőrzése…';
+  try{
+   const result=await store.saveInitialApprovedV0({
+    ...args,approvedV0:payload.approvedV0,expectedSha256:payload.expectedSha256,
+    taskCount:permit.taskCount
+   });
+   approvedV1SyncOutput.textContent='Az Approved V0 mentve és visszaellenőrizve.\n'+result.receipt.path;
+   return result;
+  }catch(error){
+   approvedV1SyncOutput.textContent='Az Approved V0 mentése megállt. Futtasd újra a projektállapot ellenőrzését.';
+   throw error;
+  }
  }
  if(action==='planning-open-approved'){
   if(singleSession||singleSessionQueue||
@@ -1094,11 +1142,11 @@ projectProvisioningButton.addEventListener('click',async()=>{
   projectProvisioningButton.disabled=!pending.current()||projectProvisioningButton.hidden;
  }
 });
-function singleStoreFor(account,boardId,versionedOnly=false){
+function singleStoreFor(account,boardId,versionedOnly=false,assertLinked=()=>true){
  const originalId=account.homeAccountId,tenant=account.tenantId;
  return createSingleDraftSessionStore({boardId,driveId:versionedOnly?testDriveId:driveId,versionedOnly,
   getAccessToken:pickerToken,getMeAccessToken:pickerMeToken,
-  assertCurrent:()=>projectBoard.value.trim()===boardId&&
+  assertCurrent:()=>assertLinked()&&projectBoard.value.trim()===boardId&&
    msal.getAllAccounts()[0]?.homeAccountId===originalId&&
    msal.getAllAccounts()[0]?.tenantId===tenant});
 }

@@ -45,7 +45,9 @@ export function attachSingleDraftSessionBridge({win=window,versionedOnly=false,t
   if(!origin||event.origin!==origin||working||blocked)return;
   if(event.data.kind==='project-version-request'){
    const x=event.data;
-   if(!uuid(x.requestId)||projectSeen.has(x.requestId)||!['planning-inspect','planning-open','planning-consent','planning-begin','planning-open-approved'].includes(x.action)||
+   if(!uuid(x.requestId)||projectSeen.has(x.requestId)||
+      !['planning-inspect','initial-v0-consent','initial-v0-save','planning-open',
+        'planning-consent','planning-begin','planning-open-approved'].includes(x.action)||
       !x.payload||!(typeof x.payload.editorId==='string'&&x.payload.editorId.length>0&&[...x.payload.editorId].every(ch=>ch>='0'&&ch<='9'))||
       typeof x.payload.boardFingerprint!=='string'||!x.payload.boardFingerprint||
       selectedSession||approvedForSyncState)return;
@@ -58,6 +60,17 @@ export function attachSingleDraftSessionBridge({win=window,versionedOnly=false,t
         !['START_NEXT','RESUME_DRAFT','CONTINUE_FINALIZATION','MANUAL_REVIEW',
           'VERSION_LIMIT_REACHED'].includes(result.action))
       throw Error('A read-only projektállapot eredménye nem igazolt.');
+    }else if(x.action==='initial-v0-consent'){
+     if(result?.status!=='V0_CONFIRMED_AWAITING_BOARD'||result.boardId!==boardId||
+        !uuid(result.permitId)||result.mondayWrites!==0||result.readOnly!==true)
+      throw Error('Az Approved V0 jóváhagyása nem igazolt.');
+    }else if(x.action==='initial-v0-save'){
+     if(result?.status!=='APPROVED_V0_STORED'||result.boardId!==boardId||
+        result.mondayWrites!==0||
+        result.receipt?.name!=='approved-v0.json'||result.receipt.sha256!==x.payload.expectedSha256||
+        !result.receipt.eTag||!result.receipt.id||
+        result.receipt.verification!=='content-sha256-and-etag')
+      throw Error('Az Approved V0 mentési nyugtája nem igazolt.');
     }else if(x.action==='planning-consent'){
      if(result?.status!=='START_CONFIRMED_AWAITING_BOARD'||
         !isVersionedPlan(result.planVersion)||!uuid(result.permitId)||

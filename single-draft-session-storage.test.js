@@ -5,9 +5,9 @@ import {fingerprint,stable,sha256} from './single-draft-session-core.js';
 
 const boardId='5107075373',driveId='b!testdrive',
  sessionId='11111111-1111-4111-8111-111111111111';
-function fakeGraph({writeStatus=null}={}){
+function fakeGraph({writeStatus=null,versionedOnly=false}={}){
  const base={id:boardId,workspaceId:'7145773',name:'Board',
-  columns:[],groups:[],tasks:[{id:'101',name:'A',note:'',
+  columns:[],groups:[],missing:[],tasks:[{id:'101',name:'A',note:'',
    updatedAt:'2026-11-01T00:00:00Z'}]};
  const v0={schemaVersion:1,format:'flow-lps-approved-plan',status:'APPROVED',
   isApprovedPlan:true,syncStatus:'NOT_STARTED',mondaySyncAllowed:false,
@@ -22,7 +22,7 @@ function fakeGraph({writeStatus=null}={}){
   files.set(dir+'/'+name,f);
   return f;
  }
- add('Approved-Plans','approved-v0.json',v0);
+ if(!versionedOnly)add('Approved-Plans','approved-v0.json',v0);
  let pending=null;
  function response(value,status=200){return new Response(JSON.stringify(value),
   {status,headers:{'content-type':'application/json'}});}
@@ -102,9 +102,31 @@ function fakeGraph({writeStatus=null}={}){
  };
  let uuidCount=0;
  const store=createSingleDraftSessionStore({boardId,driveId,fetcher,
-  getAccessToken:async()=> 'token',randomUUID:()=>uuidCount++?crypto.randomUUID():sessionId});
+  versionedOnly,getAccessToken:async()=> 'token',randomUUID:()=>uuidCount++?crypto.randomUUID():sessionId});
  return {store,files,counters,v0};
 }
+test('new project stores exactly one verified Approved V0 and leaves V1 locked',async()=>{
+ const g=fakeGraph({versionedOnly:true}),approvedV0=g.v0;
+ const expectedSha256=await sha256(new TextEncoder().encode(JSON.stringify(approvedV0,null,2)+'\n'));
+ const args={createdBy:'entra-user',editorId:'96423073',taskCount:1,
+  boardFingerprint:approvedV0.sourceFingerprint,approvedV0,expectedSha256};
+ assert.equal((await g.store.inspectVersionedPlanningState(args)).initialV0Status,'MISSING');
+ await assert.rejects(g.store.saveInitialApprovedV0({...args,expectedSha256:'0'.repeat(64)}),
+  /eltér a jóváhagyott teljes board-pillanatképtől/);
+ assert.equal(g.counters.uploads,0);
+ const saved=await g.store.saveInitialApprovedV0(args);
+ assert.equal(saved.status,'APPROVED_V0_STORED');
+ assert.equal(saved.receipt.sha256,expectedSha256);
+ assert.equal(saved.receipt.verification,'content-sha256-and-etag');
+ assert.deepEqual([...g.files.keys()],['Approved-Plans/approved-v0.json']);
+ const verified=await g.store.inspectVersionedPlanningState(args);
+ assert.equal(verified.initialV0Status,'VERIFIED');
+ assert.equal(verified.startEnabled,false);
+ const changed=await g.store.inspectVersionedPlanningState({...args,boardFingerprint:'different'});
+ assert.equal(changed.initialV0Status,'BOARD_MISMATCH');
+ await assert.rejects(g.store.saveInitialApprovedV0(args),/már van Approved V0/);
+ assert.equal(g.counters.uploads,1);
+});
 test('V0 creates one active claim and immutable V1 baseline; second start denied',async()=>{
  const g=fakeGraph(),first=await g.store.start({createdBy:'entra-user'});
  assert.equal(first.revision,0);

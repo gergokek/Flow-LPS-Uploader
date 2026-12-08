@@ -118,7 +118,7 @@ export function createSingleDraftSessionStore({boardId,driveId,
  async function createFile(folderName,name,value){
   const data=bytes(value),hash=await sha256(data);
   requireValid(data.byteLength>0&&data.byteLength<=MAX_DRAFT_BYTES,
-   'A DRAFT túllépi az 5 MB-os biztonsági korlátot.');
+   'A tervfájl túllépi az 5 MB-os méretkorlátot.');
   const path=urlOf([...folder(folderName),name]);
   const exists=await request(path+'?$select=id,name');
   requireValid(exists.status===404,
@@ -146,7 +146,7 @@ export function createSingleDraftSessionStore({boardId,driveId,
      ' Ellenőrizd az Entra Sites.Selected és a SharePoint írási engedélyt.':
      response.status===409||response.status===412?
      ' A fájl már létezhet; felülírás nem engedélyezett.':'';
-    throw Error('SharePoint DRAFT létrehozás HTTP '+response.status+code+'.'+hint);
+    throw Error('SharePoint fájl létrehozása HTTP '+response.status+code+'.'+hint);
    }
    item=await response.json();
   }catch(error){
@@ -165,7 +165,7 @@ export function createSingleDraftSessionStore({boardId,driveId,
  }
  async function readV0(){
   const file=await readFile(approvedPath(V0_NAME));
-  requireValid(file!==null,'Hiányzik a manuálisan feltöltött '+V0_NAME+' Approved Plan.');
+  requireValid(file!==null,'Hiányzik az '+V0_NAME+' Approved Plan.');
   inspectV0(file.value,boardId);
   return file;
  }
@@ -195,8 +195,25 @@ export function createSingleDraftSessionStore({boardId,driveId,
   storeForVersion:async version=>version>1?versionedDraftForVersion(version):null,
   check,now:()=>now().getTime()
  });
+ async function saveInitialApprovedV0(args={}){
+  check();requirePlanningInspectionIdentity(args);
+  const {approvedV0,boardFingerprint,taskCount,expectedSha256}=args;
+  const base=inspectV0(approvedV0,boardId);
+  requireValid(Array.isArray(base.missing)&&base.missing.length===0&&
+   approvedV0.sourceFingerprint===boardFingerprint&&base.tasks.length===taskCount&&
+   hex(expectedSha256)&&await sha256(bytes(approvedV0))===expectedSha256,
+   'Az Approved V0 tartalma eltér a jóváhagyott teljes board-pillanatképtől.');
+  const state=await inspectVersionedPlanningState(args);check();
+  requireValid(state.initialPlanRequired===true&&state.initialV0Status==='MISSING',
+   'A projektben már van Approved V0 vagy verziózott terv. Ellenőrizd újra az aktuális állapotot.');
+  const stored=await createFile('Approved-Plans',V0_NAME,approvedV0);
+  const {id,eTag,sha256:hash,name,path,verification}=stored;
+  requireValid(hash===expectedSha256,'Az Approved V0 visszaolvasott SHA-256 lenyomata eltér.');
+  return {status:'APPROVED_V0_STORED',boardId,taskCount,mondayWrites:0,
+   receipt:{id,eTag,sha256:hash,name,path,verification}};
+ }
  if(versionedOnly)return Object.freeze({inspectVersionedPlanningState,
-  versionedDraftForVersion,versionedApprovalForVersion,versionedSyncForVersion,planningActions});
+  versionedDraftForVersion,versionedApprovalForVersion,versionedSyncForVersion,planningActions,saveInitialApprovedV0});
  async function claim(){
   const file=await readFile(draftPath(ACTIVE_NAME));
   if(!file)return null;
